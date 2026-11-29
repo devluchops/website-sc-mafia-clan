@@ -27,6 +27,13 @@ paths: ["src/lib/auth.js", "src/lib/memberLink.js", "src/app/login/**", "src/app
 - Tras vincular → redirige a `/profile?completar=1` (completar datos obligatorios, ver `web-members-permissions`).
 - El segundo proveedor se vincula desde el **perfil** (`/api/link/self` deja una cookie y re-loguea).
 
+### Duración de la sesión
+- `session: { strategy: "jwt", maxAge: 90 días, updateAge: 1 día }` en `auth.js` (decisión del dueño, 2026-11-29)
+  para que los miembros no se deslogueen seguido. El default de NextAuth era 30 días.
+- **El push NO depende de la sesión:** las suscripciones viven en `push_subscriptions` (device + BD) y
+  persisten aunque el miembro esté deslogueado. Cerrar sesión no desuscribe. En iPhone, iOS puede borrar
+  el almacenamiento de la PWA si no se abre en mucho tiempo (eso sí puede perder la cookie de sesión).
+
 ### Sesión (callback `session` en auth.js) — resolución por MIEMBRO
 Resuelve el miembro por **cualquiera** de: `discord_id`, `social_discord` (usuario), `google_sub`, o `email`.
 Expone en `session.user`: `memberId`, `isMember`, `roles` (array), `hasDiscord`, `hasGoogle`, `permissions`, `discordId`.
