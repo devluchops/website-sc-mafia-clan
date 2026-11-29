@@ -18,6 +18,8 @@ Complementa `web-events-centric` (la decisión de nav). Aquí, las funciones.
   para el mes visible (tipo `cumple`, rosado). Si el miembro cambia/borra su fecha, el calendario y el
   aviso lo reflejan solos. Al tocar un cumple lleva a `/#roster` (no es editable).
 - `/api/clan` debe devolver `birth_date` en el mapeo de members (lo usa el calendario).
+- **Fechas especiales fijas** (Navidad 25-dic, Año Nuevo 1-ene) también se muestran computadas en el
+  calendario (tipo `especial`, rosa-rojo, no clickeables). Para agregar otra, editar `specialEvents` en CalendarSection.
 
 ### Recordatorios
 - Al **crear** un evento se manda push al instante. Los **recordatorios previos** (remind_before_min) y
