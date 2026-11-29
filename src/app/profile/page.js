@@ -272,6 +272,10 @@ export default function ProfilePage() {
               !formData.phone && "teléfono/WhatsApp",
             ].filter(Boolean).join(", ")}.
             Llénalos y dale <strong>Guardar</strong>.
+            <br />
+            <span style={{ fontSize: 12.5, color: textMuted }}>
+              📱 ¿Tienes la app del clan instalada? Luego ábrela e inicia sesión con Google o Discord para usarla desde ahí.
+            </span>
           </div>
         )}
         {message && (
