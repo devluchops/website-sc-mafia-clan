@@ -4281,7 +4281,7 @@ export default function AdminDashboard() {
           return (
             <>
             <AdminCard title="Calendario" style={{ marginBottom: 24 }}>
-              <CalendarSection events={events} />
+              <CalendarSection events={events} members={members} />
             </AdminCard>
             <AdminCard title="Eventos" style={{ marginBottom: 24 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
