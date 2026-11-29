@@ -76,13 +76,16 @@ export default function CalendarSection({ events = [], members = [] }) {
     return (members || [])
       .filter((m) => m.birth_date)
       .map((m) => {
-        const bd = new Date(String(m.birth_date).slice(0, 10) + "T00:00:00");
-        if (isNaN(bd.getTime()) || bd.getMonth() !== month) return null;
+        // Parsear como texto YYYY-MM-DD (evita el corrimiento de zona horaria de new Date())
+        const p = String(m.birth_date).slice(0, 10).split("-");
+        const bmonth = parseInt(p[1], 10) - 1;
+        const bday = parseInt(p[2], 10);
+        if (isNaN(bmonth) || isNaN(bday) || bmonth !== month) return null;
         return {
           id: `bday-${m.id}`,
           title: `🎂 ${m.name}`,
           event_type: "cumple",
-          _date: new Date(year, month, bd.getDate()),
+          _date: new Date(year, month, bday),
           _bday: true,
         };
       })
