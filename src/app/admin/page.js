@@ -200,7 +200,7 @@ function Modal({ isOpen, onClose, title, children, zIndex = 1000 }) {
           background: cardBg,
           border: `1px solid ${darkGold}`,
           borderRadius: 10,
-          padding: 24,
+          padding: 18,
           maxWidth: 600,
           width: "100%",
           margin: "auto",
@@ -2133,7 +2133,7 @@ export default function AdminDashboard() {
             aria-label="Ver sitio"
             style={{
               display: "inline-flex", alignItems: "center", gap: 6,
-              padding: "8px 13px", borderRadius: 999,
+              padding: "10px 14px", borderRadius: 999,
               background: "rgba(255,255,255,0.04)", border: `1px solid ${darkGold}`,
               color: textLight, fontFamily: "'Oxanium', sans-serif", fontSize: 11.5,
               fontWeight: 600, letterSpacing: 1, textTransform: "uppercase", cursor: "pointer",
@@ -2152,7 +2152,7 @@ export default function AdminDashboard() {
             aria-label="Cerrar sesión"
             style={{
               display: "inline-flex", alignItems: "center", gap: 6,
-              padding: "8px 13px", borderRadius: 999,
+              padding: "10px 14px", borderRadius: 999,
               background: "rgba(201,76,76,0.08)", border: "1px solid rgba(201,76,76,0.45)",
               color: "#e79a9a", fontFamily: "'Oxanium', sans-serif", fontSize: 11.5,
               fontWeight: 600, letterSpacing: 1, textTransform: "uppercase", cursor: "pointer",
@@ -2601,7 +2601,7 @@ export default function AdminDashboard() {
       })()}
 
       {/* Main Content */}
-      <main className="admin-main-pad" style={{ maxWidth: 1200, margin: "0 auto", padding: "32px 24px" }}>
+      <main className="admin-main-pad" style={{ maxWidth: 1200, margin: "0 auto", padding: "28px 16px" }}>
         {message && (
           <div
             style={{
@@ -3149,7 +3149,7 @@ export default function AdminDashboard() {
                           </div>
 
                           {/* Fechas: Nacimiento e Ingreso */}
-                          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 12 }}>
                             <div>
                               <label style={{ display: "block", color: textMuted, fontSize: 11, marginBottom: 6, textTransform: "uppercase", letterSpacing: 0.5 }}>
                                 🎂 Fecha de Nacimiento
@@ -3211,7 +3211,7 @@ export default function AdminDashboard() {
                           </div>
 
                           {/* Fila 1: Nombre, Email y Teléfono */}
-                          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 12 }}>
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12, marginBottom: 12 }}>
                             <div>
                               <label style={{ display: "block", color: textMuted, fontSize: 11, marginBottom: 4 }}>Nombre</label>
                               <input
@@ -3267,7 +3267,7 @@ export default function AdminDashboard() {
                           </div>
 
                           {/* Fila 2: Discord, MMR, Rango, Nivel */}
-                          <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr", gap: 12, marginBottom: 20 }}>
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 12, marginBottom: 20 }}>
                             <div>
                               <label style={{ display: "flex", alignItems: "center", gap: 8, color: textMuted, fontSize: 11, marginBottom: 4 }}>
                                 <SocialIcons.Discord size={16} />
@@ -3686,7 +3686,7 @@ export default function AdminDashboard() {
                             {/* Información de Juego */}
                             <div style={{
                               display: "grid",
-                              gridTemplateColumns: "1fr 1fr",
+                              gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
                               gap: 12,
                               marginBottom: 20
                             }}>
@@ -5308,7 +5308,7 @@ export default function AdminDashboard() {
           placeholder="Nombre del jugador"
         />
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12 }}>
           <Input
             label="Email (para avisos / login con Google)"
             type="email"
@@ -5326,7 +5326,7 @@ export default function AdminDashboard() {
 
         <h4 style={{ color: gold, fontSize: 14, marginTop: 10, marginBottom: 10 }}>Niveles por Raza</h4>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 12 }}>
           <Select
             label="Protoss"
             value={memberModal.member?.protoss_level || "-"}
@@ -5347,7 +5347,7 @@ export default function AdminDashboard() {
           />
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12 }}>
           <Select
             label="Nivel General"
             value={memberModal.member?.level_rank || "B"}

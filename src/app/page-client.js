@@ -1082,7 +1082,7 @@ function BlogSection({ posts }) {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
           gap: 18,
           alignItems: "start",
         }}
@@ -1626,8 +1626,8 @@ function RosterSection({ members, org }) {
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        width: 36,
-                        height: 36,
+                        width: 40,
+                        height: 40,
                         background: "rgba(255,194,78,0.08)",
                         border: `1px solid ${darkGold}`,
                         borderRadius: 6,
@@ -1656,8 +1656,8 @@ function RosterSection({ members, org }) {
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        width: 36,
-                        height: 36,
+                        width: 40,
+                        height: 40,
                         background: "rgba(255,194,78,0.08)",
                         border: `1px solid ${darkGold}`,
                         borderRadius: 6,
@@ -1687,8 +1687,8 @@ function RosterSection({ members, org }) {
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        width: 36,
-                        height: 36,
+                        width: 40,
+                        height: 40,
                         background: "rgba(255,194,78,0.08)",
                         border: `1px solid ${darkGold}`,
                         borderRadius: 6,
@@ -1717,8 +1717,8 @@ function RosterSection({ members, org }) {
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        width: 36,
-                        height: 36,
+                        width: 40,
+                        height: 40,
                         background: "rgba(255,194,78,0.08)",
                         border: `1px solid ${darkGold}`,
                         borderRadius: 6,
@@ -1747,8 +1747,8 @@ function RosterSection({ members, org }) {
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        width: 36,
-                        height: 36,
+                        width: 40,
+                        height: 40,
                         background: "rgba(255,194,78,0.08)",
                         border: `1px solid ${darkGold}`,
                         borderRadius: 6,
@@ -1777,8 +1777,8 @@ function RosterSection({ members, org }) {
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        width: 36,
-                        height: 36,
+                        width: 40,
+                        height: 40,
                         background: "rgba(255,194,78,0.08)",
                         border: `1px solid ${darkGold}`,
                         borderRadius: 6,
@@ -1807,8 +1807,8 @@ function RosterSection({ members, org }) {
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        width: 36,
-                        height: 36,
+                        width: 40,
+                        height: 40,
                         background: "rgba(255,194,78,0.08)",
                         border: `1px solid ${darkGold}`,
                         borderRadius: 6,
@@ -3642,7 +3642,7 @@ export default function PageClient({ initialData = null, initialHash = null }) {
                 </div>
 
                 {/* Email y Teléfono en grid */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 18 }}>
                   {/* Email */}
                   <div>
                     <label
@@ -3705,7 +3705,7 @@ export default function PageClient({ initialData = null, initialHash = null }) {
                 </div>
 
                 {/* Raza y Discord en grid */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 18 }}>
                   {/* Raza principal */}
                   <div>
                     <label

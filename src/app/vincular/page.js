@@ -48,7 +48,7 @@ function VincularContent() {
     background: "#111110",
     border: "1px solid #2a2215",
     borderRadius: 10,
-    padding: "44px 36px",
+    padding: "40px 24px",
     maxWidth: 420,
     width: "100%",
     textAlign: "center",

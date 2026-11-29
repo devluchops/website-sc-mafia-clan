@@ -167,7 +167,7 @@ export default function ProfilePage() {
       <header style={{
         background: cardBg,
         borderBottom: `1px solid ${darkGold}`,
-        padding: "20px 24px",
+        padding: "20px 16px",
       }}>
         <div style={{ maxWidth: 1000, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
           <div>
@@ -208,7 +208,7 @@ export default function ProfilePage() {
       </header>
 
       {/* Main Content */}
-      <main style={{ maxWidth: 1000, margin: "0 auto", padding: "32px 24px" }}>
+      <main style={{ maxWidth: 1000, margin: "0 auto", padding: "28px 16px" }}>
         {message && (
           <div style={{
             padding: 16,

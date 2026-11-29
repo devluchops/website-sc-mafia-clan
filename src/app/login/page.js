@@ -61,7 +61,7 @@ function LoginContent() {
           background: "#111110",
           border: "1px solid #2a2215",
           borderRadius: "10px",
-          padding: "48px 40px",
+          padding: "40px 24px",
           maxWidth: "400px",
           width: "100%",
           textAlign: "center",
