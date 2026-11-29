@@ -318,6 +318,8 @@ export const authOptions = {
             session.user.memberId = member.id;
             session.user.isMember = true;
             session.user.memberName = member.name;
+            session.user.hasDiscord = !!member.discord_id;
+            session.user.hasGoogle = !!member.google_sub;
             session.user.roles = await getMemberRoleKeys(member.id);
             session.user.email = member.email || session.user.email || token.email || null;
             session.user.emailVerified = member.email_verified || false;
@@ -326,6 +328,8 @@ export const authOptions = {
           } else {
             session.user.memberId = null;
             session.user.isMember = false;
+            session.user.hasDiscord = false;
+            session.user.hasGoogle = false;
             session.user.roles = [];
             session.user.email = session.user.email || token.email || null;
             session.user.emailVerified = token.emailVerified || false;
