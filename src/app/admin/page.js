@@ -298,7 +298,7 @@ function AuditLogSection() {
   };
 
   return (
-    <AdminCard title="Audit Log" style={{ marginBottom: 24 }}>
+    <AdminCard title="Auditoría" style={{ marginBottom: 24 }}>
       <div style={{ marginBottom: 16, color: textMuted, fontSize: 13 }}>
         Total de eventos: <strong style={{ color: gold }}>{totalLogs}</strong>
       </div>
@@ -2418,7 +2418,7 @@ export default function AdminDashboard() {
                 whiteSpace: "nowrap",
               }}
             >
-              Audit Log
+              Auditoría
             </button>
           )}
           {(session?.user?.permissions?.is_admin || session?.user?.permissions?.can_publish_events) && (
