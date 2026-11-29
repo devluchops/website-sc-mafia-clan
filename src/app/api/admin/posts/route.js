@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { sendNewPostNotification } from "@/lib/email";
 import { logAudit } from "@/lib/audit";
+import { sendPushToAll } from "@/lib/push";
 
 // GET: Obtener todos los posts con información del creador
 export async function GET() {
@@ -38,7 +39,7 @@ export async function POST(request) {
   }
 
   try {
-    const { id, tag, title, author, date, read_time, excerpt, content, image, media_type, video_url } = await request.json();
+    const { id, tag, title, author, date, read_time, excerpt, content, image, media_type, video_url, notify } = await request.json();
     const sql = getDb();
 
     // Get member_id from session
@@ -130,6 +131,23 @@ export async function POST(request) {
       } catch (emailError) {
         // No fallar la operación si el email falla
         console.error('Error enviando notificaciones de nuevo post:', emailError);
+      }
+
+      // Notificación push a la app (opcional, solo si el admin lo marcó)
+      if (notify === true) {
+        try {
+          await sendPushToAll(
+            {
+              title: `Nuevo en el blog: ${title}`,
+              body: excerpt ? String(excerpt).slice(0, 140) : "Entra a leer lo nuevo del Clan MAFIA.",
+              url: "/#blog",
+              tag: `post-${newPostId}`,
+            },
+            { kind: "blog", sentBy: session.user?.discordUsername || session.user?.name || "admin" }
+          );
+        } catch (e) {
+          console.error("Push de nuevo post falló:", e.message);
+        }
       }
     }
 

@@ -68,6 +68,7 @@ export async function POST(request) {
       event_type = "evento",
       link = null,
       remind_before_min = 0,
+      notify = true,
     } = body;
 
     const sql = getDb();
@@ -127,8 +128,9 @@ export async function POST(request) {
       permissionUsed: permissions?.is_admin ? "is_admin" : "can_publish_events",
     });
 
-    // Push a todos los dispositivos suscritos (no bloquea la respuesta si falla)
+    // Push a todos los dispositivos suscritos (opcional; por defecto sí, el admin puede desmarcar)
     try {
+      if (notify !== false) {
       const typeLabel = TYPE_LABELS[event_type] || "Evento";
       const when = event_date
         ? ` · ${deriveMonthDay(event_date).day} ${deriveMonthDay(event_date).month}${event_time ? " " + event_time : ""}`
@@ -143,6 +145,7 @@ export async function POST(request) {
         },
         { kind: "evento", sentBy: session.user?.discordUsername || session.user?.name || "admin" }
       );
+      }
     } catch (e) {
       console.error("Push de evento falló:", e.message);
     }
