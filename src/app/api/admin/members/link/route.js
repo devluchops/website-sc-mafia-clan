@@ -16,7 +16,9 @@ export async function POST(request) {
     const { memberId } = await request.json();
     if (!memberId) return NextResponse.json({ error: "memberId requerido" }, { status: 400 });
     const token = await generateLinkToken(memberId);
-    const base = process.env.NEXT_PUBLIC_SITE_URL || "https://clanmafia.devluchops.space";
+    // .trim() + quitar "/" final: evita que un salto de línea/espacio en la env var
+    // parta la URL (WhatsApp solo linkeaba el dominio).
+    const base = (process.env.NEXT_PUBLIC_SITE_URL || "https://clanmafia.devluchops.space").trim().replace(/\/+$/, "");
     return NextResponse.json({ ok: true, token, url: `${base}/vincular?token=${token}` });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
