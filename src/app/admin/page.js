@@ -792,7 +792,8 @@ export default function AdminDashboard() {
       } else if (perms.can_edit_rules) {
         setActiveSection("rules");
       } else if (perms.can_manage_permissions) {
-        setActiveSection("permissions");
+        // Permisos ahora se gestionan desde Miembros
+        setActiveSection("members");
       }
     }
   }, [session]);
@@ -2353,7 +2354,8 @@ export default function AdminDashboard() {
               Reglas
             </button>
           )}
-          {(session?.user?.permissions?.is_admin || session?.user?.permissions?.can_manage_permissions) && (
+          {/* Pestaña "Permisos" fusionada en Miembros — oculta (reversible: quitar el `false &&`) */}
+          {false && (session?.user?.permissions?.is_admin || session?.user?.permissions?.can_manage_permissions) && (
             <button
               onClick={() => setActiveSection("permissions")}
               style={{
@@ -2519,7 +2521,8 @@ export default function AdminDashboard() {
               { id: "blog", label: "Blog", can: p.is_admin || p.can_publish_blog },
               { id: "events", label: "Eventos", can: p.is_admin || p.can_publish_events },
               { id: "rules", label: "Reglas", can: p.is_admin || p.can_edit_rules },
-              { id: "permissions", label: "Permisos", can: p.is_admin || p.can_manage_permissions },
+              // "Permisos" fusionado en Miembros — oculto (reversible): can: false
+              { id: "permissions", label: "Permisos", can: false && (p.is_admin || p.can_manage_permissions) },
               { id: "subscribers", label: "Suscriptores", can: p.is_admin || p.can_publish_blog },
               { id: "audit", label: "Audit Log", can: p.is_admin },
               { id: "notifications", label: "Notificaciones", can: p.is_admin || p.can_publish_events },
