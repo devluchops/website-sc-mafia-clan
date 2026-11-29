@@ -1,0 +1,35 @@
+---
+description: Clan MAFIA — tema, estilos inline y diseño móvil/PWA
+paths: ["src/**/*.js", "src/app/globals.css", "public/manifest.*", "public/sw.js"]
+---
+
+## Clan MAFIA — UI, tema y móvil
+
+### Reglas de estilo
+- **Estilos inline** (no CSS modules). Colores con variables del tema, nunca hardcodear fuera de paleta.
+- Fuente de títulos: **Oxanium** (`'Oxanium', sans-serif`). El admin usa a veces `'Cinzel', serif` en headings.
+- **Sin emojis** en textos salvo que el dueño lo pida; excepción ya aceptada: saludos festivos/cumpleaños
+  (🎂 🎄 🎆) y los íconos de secciones.
+
+### Paleta
+- Público: `--gold #ffc24e`, `--gold-hi #ffd87a`, bg `#090a0f`, `--live #4ee08a`, `--text-muted #8690a6`, `--text-light`.
+- Admin (consts en `admin/page.js`): gold `#c9a84c`/`#ffc24e`, darkGold `#242a38`/`#3d3525`, bg `#1e1b18`/`#090a0f`,
+  cardBg `#141826`, textLight `#e8dcc0`/`#eef1f8`, textMuted `#8b7b5e`/`#8690a6`.
+- Razas: Terran azul, Zerg morado, Protoss dorado. Rol cumpleaños: rosado `#ff6fb5`.
+
+### Móvil / PWA (es una app que se usa sobre todo en el celular)
+- **Grids:** usar `repeat(auto-fit, minmax(Npx, 1fr))`, NO columnas fijas (`"1fr 1fr 1fr"`) —
+  los fijos no colapsan en pantallas angostas. Ya se migró el admin a auto-fit; mantenerlo así.
+- **Gutters:** 16px lateral en móvil (no 24). Paddings de modales/login moderados.
+- **Tablas del admin:** clase `.admin-table` → en desktop es tabla, en móvil se apila como tarjetas
+  (cada `<td>` necesita `data-label="..."`). No volver a poner `minWidth` grande inline.
+- **Tap targets** ≥ ~40px.
+- **Inputs de fecha** (`type="date"`): en iOS se ven distintos; normalizar con `WebkitAppearance:"none"`,
+  `appearance:"none"`, `textAlign:"left"`, altura fija.
+- **Teléfono:** selector de país (bandera + código) + número (miembros del extranjero).
+
+### PWA
+- Instalable; splash iOS generado en `src/app/pwa/splash/[size]` (el logo es JPEG, no PNG — detectar mime).
+- `public/sw.js`: NO cachea (fetch no-op) salvo la lógica de badge; el service worker no sirve JS viejo.
+- Meta `apple-mobile-web-app-capable: yes` en el layout para el splash en iOS.
+- Un link https **no** abre la PWA en iPhone (ver `web-auth-login`).
