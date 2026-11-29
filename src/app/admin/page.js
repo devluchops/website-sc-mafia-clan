@@ -1727,49 +1727,32 @@ export default function AdminDashboard() {
   // USER MANAGEMENT (for Permissions section)
   // ============================================================
 
+  // Modelo nuevo: dar acceso = generar el link de vinculación del miembro.
+  // Funciona para CUALQUIER miembro (ya no requiere Discord configurado).
   const handleSaveDiscordUser = async () => {
+    if (!discordUserModal.selectedMemberId || discordUserModal.selectedMemberId === "-- Seleccionar miembro --") {
+      showMessage("❌ Debes seleccionar un miembro");
+      return;
+    }
+    const memberId = parseInt(discordUserModal.selectedMemberId.split(':')[0]);
+    const member = members.find(m => m.id === memberId);
     setLoading(true);
     try {
-      if (!discordUserModal.selectedMemberId || discordUserModal.selectedMemberId === "-- Seleccionar miembro --") {
-        showMessage("❌ Debes seleccionar un miembro");
-        setLoading(false);
-        return;
-      }
-
-      // El valor es "id:nombre (discord)", extraer el ID
-      const memberId = parseInt(discordUserModal.selectedMemberId.split(':')[0]);
-      const member = members.find(m => m.id === memberId);
-
-      if (!member || !member.social_discord) {
-        showMessage("❌ El miembro seleccionado no tiene Discord configurado");
-        setLoading(false);
-        return;
-      }
-
-      const userData = {
-        discord_id: null, // Se llenará cuando el usuario haga login
-        discord_username: member.social_discord,
-        email: null,
-      };
-
-      // Save the user to discord_authorized_users
-      const res = await fetch("/api/admin/discord-users", {
+      const res = await fetch("/api/admin/members/link", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(userData),
+        body: JSON.stringify({ memberId }),
       });
-
+      const data = await res.json();
       if (res.ok) {
-        showMessage(`✅ ${member.name} agregado correctamente`);
-        setDiscordUserModal({ isOpen: false, selectedMemberId: null });
+        try { await navigator.clipboard.writeText(data.url); } catch (_e) {}
+        setDiscordUserModal({ ...discordUserModal, generatedLink: data.url, generatedFor: member?.name || "" });
+        showMessage(`✅ Link de acceso generado y copiado${member ? " para " + member.name : ""}`);
         loadData();
       } else {
-        const data = await res.json();
-        console.error("Error al agregar usuario:", data);
-        showMessage("❌ " + (data.error || "Error al agregar usuario"));
+        showMessage("❌ " + (data.error || "No se pudo generar el link"));
       }
     } catch (error) {
-      console.error("Error en handleSaveDiscordUser:", error);
       showMessage("❌ Error: " + error.message);
     }
     setLoading(false);
@@ -5669,46 +5652,36 @@ export default function AdminDashboard() {
       <Modal
         isOpen={discordUserModal.isOpen}
         onClose={() => setDiscordUserModal({ isOpen: false, selectedMemberId: null })}
-        title="Agregar Usuario"
+        title="Dar acceso a un miembro"
       >
         <div style={{ marginBottom: 20, padding: 12, background: "rgba(255,194,78,0.05)", borderRadius: 6 }}>
           <p style={{ fontSize: 12, color: textMuted, margin: 0 }}>
-            <strong>💡 Selecciona un miembro</strong> que tiene Discord configurado para darle acceso al sitio.
+            Elige un miembro y genera su <strong>link de acceso</strong>. Se lo envías por WhatsApp/Discord; al abrirlo entra con Google o Discord y queda vinculado a su cuenta. Sus permisos y roles los manejas en la tabla de abajo y en el detalle del miembro.
           </p>
         </div>
 
         <Select
           label="Miembro"
           value={discordUserModal.selectedMemberId || ""}
-          onChange={(val) => setDiscordUserModal({ ...discordUserModal, selectedMemberId: val })}
+          onChange={(val) => setDiscordUserModal({ ...discordUserModal, selectedMemberId: val, generatedLink: null })}
           options={[
             "-- Seleccionar miembro --",
-            ...members
-              .filter(m => {
-                // Tiene discord configurado
-                if (!m.social_discord) return false;
-                // No está ya autorizado (buscar por username en vez de discord_id)
-                const alreadyAuthorized = permissions.find(p =>
-                  p.discord_username === m.social_discord ||
-                  p.discord_username === m.name
-                );
-                return !alreadyAuthorized;
-              })
-              .map(m => `${m.id}:${m.name} (${m.social_discord})`)
+            ...members.map(m => `${m.id}:${m.name}`)
           ]}
         />
 
-        {members.filter(m => {
-          if (!m.social_discord) return false;
-          const alreadyAuthorized = permissions.find(p =>
-            p.discord_username === m.social_discord ||
-            p.discord_username === m.name
-          );
-          return !alreadyAuthorized;
-        }).length === 0 && (
-          <p style={{ fontSize: 12, color: textMuted, marginTop: 12, fontStyle: "italic" }}>
-            No hay miembros disponibles. Todos los miembros con Discord ya tienen acceso, o ningún miembro tiene Discord configurado.
-          </p>
+        {discordUserModal.generatedLink && (
+          <div style={{ marginTop: 16, padding: 12, background: bg, border: `1px solid ${darkGold}`, borderRadius: 8 }}>
+            <p style={{ fontSize: 12, color: textMuted, margin: "0 0 8px" }}>
+              Link de <strong style={{ color: gold }}>{discordUserModal.generatedFor}</strong> (copiado):
+            </p>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <code style={{ fontSize: 12, color: textLight, wordBreak: "break-all", flex: "1 1 200px" }}>{discordUserModal.generatedLink}</code>
+              <Button variant="secondary" style={{ padding: "6px 12px", fontSize: 11 }} onClick={() => { try { navigator.clipboard.writeText(discordUserModal.generatedLink); showMessage("✅ Copiado"); } catch (_e) {} }}>
+                Copiar
+              </Button>
+            </div>
+          </div>
         )}
 
         <div style={{ display: "flex", gap: 12, marginTop: 20 }}>
@@ -5718,10 +5691,10 @@ export default function AdminDashboard() {
             disabled={!discordUserModal.selectedMemberId || discordUserModal.selectedMemberId === "-- Seleccionar miembro --"}
             style={{ flex: 1 }}
           >
-            Agregar
+            Generar link de acceso
           </Button>
-          <Button variant="secondary" onClick={() => setDiscordUserModal({ isOpen: false, selectedMemberId: null })} style={{ flex: 1 }}>
-            Cancelar
+          <Button variant="secondary" onClick={() => setDiscordUserModal({ isOpen: false, selectedMemberId: null, generatedLink: null })} style={{ flex: 1 }}>
+            Cerrar
           </Button>
         </div>
       </Modal>
