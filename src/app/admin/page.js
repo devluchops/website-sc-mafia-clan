@@ -1048,14 +1048,19 @@ export default function AdminDashboard() {
   };
 
   const handleDeleteMember = async (id) => {
-    if (!confirm("¿Estás seguro de eliminar este miembro?")) return;
+    const target = members.find((m) => m.id === id);
+    const nombre = target?.name || "este miembro";
+    if (!confirm(`¿Estás seguro de eliminar a ${nombre}?`)) return;
+
+    // Opción de avisar al clan de la baja (opt-in)
+    const notify = confirm(`¿Enviar una notificación al clan avisando que ${nombre} dejó el clan?\n\nAceptar = sí avisar · Cancelar = eliminar sin avisar`);
 
     setLoading(true);
     try {
       const res = await fetch("/api/admin/members", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
+        body: JSON.stringify({ id, notify }),
       });
       if (res.ok) {
         showMessage("✅ Miembro eliminado");
@@ -2774,7 +2779,7 @@ export default function AdminDashboard() {
                   >
                     ↓ Exportar a Excel
                   </Button>
-                  <Button onClick={() => setMemberModal({ isOpen: true, member: { name: "", race: "Terran", rank: "Miembro", avatar: "", mmr: 0 } })}>
+                  <Button onClick={() => setMemberModal({ isOpen: true, member: { name: "", race: "Terran", rank: "Miembro", avatar: "", mmr: 0, notify: true } })}>
                     + Agregar Miembro
                   </Button>
                 </div>
@@ -4009,7 +4014,7 @@ export default function AdminDashboard() {
                 </div>
                 <Button onClick={() => {
                   setPostImageFile(null);
-                  setPostModal({ isOpen: true, post: { tag: "Noticias", title: "", author: "", date: "", read_time: "", excerpt: "", content: "", image: null } });
+                  setPostModal({ isOpen: true, post: { tag: "Noticias", title: "", author: "", date: "", read_time: "", excerpt: "", content: "", image: null, notify: true } });
                 }}>
                   + Agregar Post
                 </Button>
@@ -4305,7 +4310,7 @@ export default function AdminDashboard() {
                 <p style={{ color: textMuted, fontSize: 14 }}>
                   Total: <strong style={{ color: gold }}>{events.length}</strong>
                 </p>
-                <Button onClick={() => setEventModal({ isOpen: true, event: { title: "", description: "", status: "Abierto", event_date: new Date().toISOString().slice(0, 10), event_time: "8:00 AM - 12:00 AM", event_type: "showmatch" } })}>
+                <Button onClick={() => setEventModal({ isOpen: true, event: { title: "", description: "", status: "Abierto", event_date: new Date().toISOString().slice(0, 10), event_time: "8:00 AM - 12:00 AM", event_type: "showmatch", notify: true } })}>
                   + Agregar Evento
                 </Button>
               </div>
@@ -5456,6 +5461,18 @@ export default function AdminDashboard() {
           placeholder="https://youtube.com/@canal"
         />
 
+        {!memberModal.member?.id && (
+          <label style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 16, cursor: "pointer", fontSize: 13, color: textLight }}>
+            <input
+              type="checkbox"
+              checked={!!memberModal.member?.notify}
+              onChange={(e) => setMemberModal({ ...memberModal, member: { ...memberModal.member, notify: e.target.checked } })}
+              style={{ width: 18, height: 18, accentColor: gold, cursor: "pointer" }}
+            />
+            📣 Avisar al clan que se unió (notificación)
+          </label>
+        )}
+
         <div style={{ display: "flex", gap: 12, marginTop: 20 }}>
           <Button onClick={handleSaveMember} loading={loading} style={{ flex: 1 }}>
             Guardar
@@ -5595,6 +5612,18 @@ export default function AdminDashboard() {
           </div>
         )}
 
+        {!postModal.post?.id && (
+          <label style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 16, cursor: "pointer", fontSize: 13, color: textLight }}>
+            <input
+              type="checkbox"
+              checked={!!postModal.post?.notify}
+              onChange={(e) => setPostModal({ ...postModal, post: { ...postModal.post, notify: e.target.checked } })}
+              style={{ width: 18, height: 18, accentColor: gold, cursor: "pointer" }}
+            />
+            📣 Enviar notificación a la app al publicar
+          </label>
+        )}
+
         <div style={{ display: "flex", gap: 12, marginTop: 20 }}>
           <Button onClick={handleSavePost} loading={loading} style={{ flex: 1 }}>
             Guardar
@@ -5709,6 +5738,18 @@ export default function AdminDashboard() {
           onChange={(val) => setEventModal({ ...eventModal, event: { ...eventModal.event, status: val } })}
           options={["Abierto", "Cerrado", "Finalizado"]}
         />
+        {!eventModal.event?.id && (
+          <label style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 16, cursor: "pointer", fontSize: 13, color: textLight }}>
+            <input
+              type="checkbox"
+              checked={eventModal.event?.notify !== false}
+              onChange={(e) => setEventModal({ ...eventModal, event: { ...eventModal.event, notify: e.target.checked } })}
+              style={{ width: 18, height: 18, accentColor: gold, cursor: "pointer" }}
+            />
+            📣 Enviar notificación a la app al crear
+          </label>
+        )}
+
         <div style={{ display: "flex", gap: 12, marginTop: 20 }}>
           <Button onClick={handleSaveEvent} loading={loading} style={{ flex: 1 }}>
             Guardar

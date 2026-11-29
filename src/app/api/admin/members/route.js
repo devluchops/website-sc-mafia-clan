@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { sendInviteEmail } from "@/lib/email";
 import { logAudit } from "@/lib/audit";
+import { sendPushToAll } from "@/lib/push";
 
 // GET: Obtener todos los miembros
 export async function GET() {
@@ -36,7 +37,7 @@ export async function POST(request) {
       protoss_level, terran_level, zerg_level,
       social_facebook, social_discord, social_tiktok,
       social_kick, social_instagram, social_twitter, social_youtube,
-      birth_date, join_date
+      birth_date, join_date, notify
     } = await request.json();
     const sql = getDb();
 
@@ -121,6 +122,23 @@ export async function POST(request) {
         newValues: newMember,
         permissionUsed: permissions?.is_admin ? "is_admin" : "can_manage_members",
       });
+
+      // Notificación de bienvenida al clan (opcional, solo si el admin lo marcó)
+      if (notify === true) {
+        try {
+          await sendPushToAll(
+            {
+              title: `¡${name} se unió al clan! 🎉`,
+              body: `Dale la bienvenida al nuevo integrante del Clan MAFIA.`,
+              url: "/#roster",
+              tag: `member-join-${memberId}`,
+            },
+            { kind: "alta-miembro", sentBy: session.user?.discordUsername || session.user?.name || "admin" }
+          );
+        } catch (e) {
+          console.error("Push de alta de miembro falló:", e.message);
+        }
+      }
     }
 
     // Si tiene email y discord configurados, enviar invite automáticamente
@@ -174,7 +192,7 @@ export async function DELETE(request) {
   }
 
   try {
-    const { id } = await request.json();
+    const { id, notify } = await request.json();
     const sql = getDb();
 
     // Obtener miembro completo antes de eliminar
@@ -201,6 +219,23 @@ export async function DELETE(request) {
       oldValues: member,
       permissionUsed: permissions?.is_admin ? "is_admin" : "can_manage_members",
     });
+
+    // Notificación de baja del clan (opcional, solo si el admin lo marcó)
+    if (notify === true && member?.name) {
+      try {
+        await sendPushToAll(
+          {
+            title: `${member.name} dejó el clan`,
+            body: `${member.name} ya no forma parte del Clan MAFIA.`,
+            url: "/#roster",
+            tag: `member-leave-${id}`,
+          },
+          { kind: "baja-miembro", sentBy: session.user?.discordUsername || session.user?.name || "admin" }
+        );
+      } catch (e) {
+        console.error("Push de baja de miembro falló:", e.message);
+      }
+    }
 
     return NextResponse.json({
       success: true,

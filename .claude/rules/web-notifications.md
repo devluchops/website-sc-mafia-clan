@@ -19,6 +19,16 @@ paths: ["src/lib/push.js", "public/sw.js", "src/components/NotifyBell.js", "src/
 - `/admin` sección Notificaciones: título, mensaje corto, detalle ampliado, enlace, y **audiencia**
   (Todos / por raza / por rango). Historial con **detalle de dispositivos colapsable** (botón "Ver dispositivos").
 
+### Notificación opcional en acciones del admin (alta/baja/blog/evento)
+Decisión del dueño (2026-11-29): varias acciones pueden **mandar un push opcional** a todos. Cada una
+acepta un flag `notify` en el body y lo dispara con `sendPushToAll` (no bloquea la respuesta si falla):
+- **Alta de miembro** (`POST /api/admin/members`, miembro nuevo): `notify === true` → "¡{nombre} se unió al clan! 🎉" (url `/#roster`). Checkbox en el modal "Agregar Miembro", **marcado por defecto**.
+- **Baja de miembro** (`DELETE /api/admin/members`): `notify === true` → "{nombre} dejó el clan" (url `/#roster`). Al eliminar sale un `confirm` extra **opt-in** (Aceptar = avisar, Cancelar = sin avisar).
+- **Blog nuevo** (`POST /api/admin/posts`, post nuevo): `notify === true` → "Nuevo en el blog: {título}" (url `/#blog`). Checkbox en el modal, marcado por defecto. (Es **aparte** del email a suscriptores que ya existía.)
+- **Evento nuevo** (`POST /api/admin/events`): el push que ya existía ahora respeta `notify` (**default `true`**, o sea `notify !== false`); el checkbox del modal permite desmarcarlo.
+- Regla: alta/baja/blog usan **opt-in explícito** (`=== true`) para que creaciones por script no manden push; evento mantiene default-on por compatibilidad. El flag solo aplica a **creación** (no en edición: el checkbox se oculta si hay `id`).
+- La sección Miembros es `#roster` en el sitio público (id del tab "Miembros").
+
 ### Campana / bandeja (NotifyBell)
 - "Centro de avisos": lee `/api/notifications` (público, `no-store`), ordena por id desc.
 - No-leídos por dispositivo con `localStorage`: `mafia_notif_last_seen_id`, `mafia_notif_hidden_before_id`
