@@ -17,6 +17,7 @@ export const EVENT_TYPES = {
   anuncio:   { label: "Anuncio",   color: "#ff8a5c" },
   evento:    { label: "Evento",    color: "var(--gold)" },
   cumple:    { label: "Cumpleaños", color: "#ff6fb5" },
+  especial:  { label: "Fecha especial", color: "#ff5c7a" },
 };
 
 function typeMeta(t) {
@@ -88,9 +89,17 @@ export default function CalendarSection({ events = [], members = [] }) {
       .filter(Boolean);
   }, [members, year, month]);
 
+  // Fechas especiales fijas del clan (recurrentes cada año): Navidad y Año Nuevo
+  const specialEvents = useMemo(() => {
+    const out = [];
+    if (month === 11) out.push({ id: "xmas", title: "🎄 Navidad", event_type: "especial", _date: new Date(year, 11, 25), _special: true });
+    if (month === 0) out.push({ id: "nye", title: "🎆 Año Nuevo", event_type: "especial", _date: new Date(year, 0, 1), _special: true });
+    return out;
+  }, [year, month]);
+
   const allMonthEvents = useMemo(
-    () => [...monthEvents, ...bdayEvents].sort((a, b) => a._date - b._date),
-    [monthEvents, bdayEvents]
+    () => [...monthEvents, ...bdayEvents, ...specialEvents].sort((a, b) => a._date - b._date),
+    [monthEvents, bdayEvents, specialEvents]
   );
 
   const eventsByDay = useMemo(() => {
@@ -230,7 +239,7 @@ export default function CalendarSection({ events = [], members = [] }) {
                       key={e.id}
                       className="cal-item"
                       style={{ cursor: "pointer" }}
-                      onClick={() => { window.location.href = e._bday ? "/#roster" : `/event/${e.id}`; }}
+                      onClick={() => { if (e._special) return; window.location.href = e._bday ? "/#roster" : `/event/${e.id}`; }}
                     >
                       <span style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: 4, background: meta.color }} />
                       <div className="cal-when" style={{ color: meta.color }}>
