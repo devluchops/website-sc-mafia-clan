@@ -59,7 +59,19 @@ export default function NotifyBell() {
   const loadItems = useCallback(() => {
     fetch("/api/notifications", { cache: "no-store" })
       .then((r) => r.json())
-      .then((d) => setItems(Array.isArray(d.items) ? d.items : []))
+      .then((d) => {
+        const list = Array.isArray(d.items) ? d.items : [];
+        setItems(list);
+        // Dispositivo nuevo (nunca guardó su "última vista"): arranca AL DÍA.
+        // El historial no se le marca como nuevo; solo cuentan los avisos que lleguen después.
+        try {
+          if (localStorage.getItem(SEEN_KEY) === null) {
+            const max = list.reduce((m, it) => (it.id > m ? it.id : m), 0);
+            localStorage.setItem(SEEN_KEY, String(max));
+            setLastSeen(max);
+          }
+        } catch (_e) {}
+      })
       .catch(() => {});
   }, []);
 
