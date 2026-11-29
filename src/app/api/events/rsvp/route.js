@@ -12,31 +12,34 @@ export async function GET(request) {
     if (!eventId) return NextResponse.json({ error: "eventId requerido" }, { status: 400 });
 
     const session = await getServerSession(authOptions);
-    const discordId = session?.user?.discordId || null;
+    const memberId = session?.user?.memberId || null;
 
     const [counts, mine] = await Promise.all([
       getRsvpCounts(eventId),
-      getMyRsvp(eventId, discordId),
+      getMyRsvp(eventId, memberId),
     ]);
-    return NextResponse.json({ counts, mine, authenticated: !!discordId });
+    return NextResponse.json({ counts, mine, authenticated: !!session, isMember: !!memberId });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
 
-// POST { eventId, status }  -> requiere sesión
+// POST { eventId, status }  -> requiere sesión + ser miembro
 export async function POST(request) {
   const session = await getServerSession(authOptions);
-  const discordId = session?.user?.discordId;
-  if (!discordId) {
+  if (!session) {
     return NextResponse.json({ error: "Inicia sesión para confirmar asistencia" }, { status: 401 });
+  }
+  const memberId = session.user?.memberId;
+  if (!memberId) {
+    return NextResponse.json({ error: "Solo los miembros del clan pueden confirmar asistencia" }, { status: 403 });
   }
   try {
     const { eventId, status } = await request.json();
     if (!eventId) return NextResponse.json({ error: "eventId requerido" }, { status: 400 });
-    const name = session.user?.discordUsername || session.user?.name || "Miembro";
-    const counts = await setRsvp(parseInt(eventId, 10), discordId, name, status);
-    const mine = await getMyRsvp(parseInt(eventId, 10), discordId);
+    const name = session.user?.name || session.user?.discordUsername || "Miembro";
+    const counts = await setRsvp(parseInt(eventId, 10), memberId, name, status);
+    const mine = await getMyRsvp(parseInt(eventId, 10), memberId);
     return NextResponse.json({ ok: true, counts, mine });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });

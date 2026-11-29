@@ -18,27 +18,24 @@ export async function GET(request) {
 
     const sql = getDb();
 
-    // Get member data linked to this Discord user
-    // Try by discord_id first, then by discord_username (from social_discord)
+    // Resolver miembro por member_id (resuelto en la sesión para cualquier proveedor:
+    // Google o Discord). Fallbacks por discord_id / usuario por compatibilidad.
     let members = [];
 
-    if (session.user.discordId) {
-      members = await sql`
-        SELECT * FROM members WHERE discord_id = ${session.user.discordId}
-      `;
+    if (session.user.memberId) {
+      members = await sql`SELECT * FROM members WHERE id = ${session.user.memberId}`;
     }
-
-    // If not found by discord_id, try by discord username
+    if (members.length === 0 && session.user.discordId) {
+      members = await sql`SELECT * FROM members WHERE discord_id = ${session.user.discordId}`;
+    }
     if (members.length === 0 && session.user.name) {
-      members = await sql`
-        SELECT * FROM members WHERE social_discord = ${session.user.name}
-      `;
+      members = await sql`SELECT * FROM members WHERE social_discord = ${session.user.name}`;
     }
 
     if (members.length === 0) {
       console.log("No member found for user:", session.user);
       return Response.json({
-        error: "Tu cuenta de Discord no está vinculada a ningún miembro del clan. Contacta al administrador.",
+        error: "Tu cuenta no está vinculada a ningún miembro del clan. Contacta al administrador.",
         user: session.user
       }, { status: 404 });
     }
@@ -60,20 +57,17 @@ export async function PUT(request) {
 
     const sql = getDb();
 
-    // Get member ID for this Discord user
+    // Resolver miembro por member_id (cualquier proveedor); fallbacks por compatibilidad.
     let members = [];
 
-    if (session.user.discordId) {
-      members = await sql`
-        SELECT id FROM members WHERE discord_id = ${session.user.discordId}
-      `;
+    if (session.user.memberId) {
+      members = await sql`SELECT id FROM members WHERE id = ${session.user.memberId}`;
     }
-
-    // If not found by discord_id, try by discord username
+    if (members.length === 0 && session.user.discordId) {
+      members = await sql`SELECT id FROM members WHERE discord_id = ${session.user.discordId}`;
+    }
     if (members.length === 0 && session.user.name) {
-      members = await sql`
-        SELECT id FROM members WHERE social_discord = ${session.user.name}
-      `;
+      members = await sql`SELECT id FROM members WHERE social_discord = ${session.user.name}`;
     }
 
     if (members.length === 0) {

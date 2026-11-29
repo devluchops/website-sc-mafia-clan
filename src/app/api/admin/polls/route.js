@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { listPolls, createPoll, closePoll } from "@/lib/polls";
+import { sendPushToAll } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,24 @@ export async function POST(request) {
     }
     // crear
     const id = await createPoll(body.question, body.options, createdBy);
+
+    // Notificación a todos (opcional; por defecto sí). Lleva a Inicio donde está la encuesta.
+    if (body.notify !== false) {
+      try {
+        await sendPushToAll(
+          {
+            title: "Nueva votación del clan 🗳️",
+            body: String(body.question || "Entra y vota").slice(0, 140),
+            url: "/",
+            tag: `poll-${id}`,
+          },
+          { kind: "encuesta", sentBy: createdBy }
+        );
+      } catch (e) {
+        console.error("Push de encuesta falló:", e.message);
+      }
+    }
+
     return NextResponse.json({ ok: true, id });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });

@@ -719,7 +719,7 @@ export default function AdminDashboard() {
   const [pushCount, setPushCount] = useState(null);
   const [pushLog, setPushLog] = useState([]);
   const [polls, setPolls] = useState([]);
-  const [pollForm, setPollForm] = useState({ question: "", options: ["", ""] });
+  const [pollForm, setPollForm] = useState({ question: "", options: ["", ""], notify: true });
   const [pollSaving, setPollSaving] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [orgEntries, setOrgEntries] = useState([]);
@@ -1314,10 +1314,10 @@ export default function AdminDashboard() {
       const res = await fetch("/api/admin/polls", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "create", question: pollForm.question.trim(), options: opts }),
+        body: JSON.stringify({ action: "create", question: pollForm.question.trim(), options: opts, notify: pollForm.notify !== false }),
       });
       if (res.ok) {
-        setPollForm({ question: "", options: ["", ""] });
+        setPollForm({ question: "", options: ["", ""], notify: true });
         loadPolls();
       } else {
         const d = await res.json();
@@ -5326,6 +5326,15 @@ export default function AdminDashboard() {
               )}
               <Button onClick={handleCreatePoll} loading={pollSaving}>Crear votación</Button>
             </div>
+            <label style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12, cursor: "pointer", fontSize: 12.5, color: textLight }}>
+              <input
+                type="checkbox"
+                checked={pollForm.notify !== false}
+                onChange={(e) => setPollForm({ ...pollForm, notify: e.target.checked })}
+                style={{ width: 17, height: 17, accentColor: gold, cursor: "pointer" }}
+              />
+              📣 Enviar notificación al crear la votación
+            </label>
 
             {polls.length > 0 && (
               <div style={{ marginTop: 20, display: "flex", flexDirection: "column", gap: 10 }}>
@@ -5339,15 +5348,29 @@ export default function AdminDashboard() {
                         <span style={{ fontSize: 11, color: textMuted, border: `1px solid ${darkGold}`, borderRadius: 999, padding: "3px 10px" }}>Cerrada</span>
                       )}
                     </div>
-                    <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
-                      {p.options.map((o, i) => (
-                        <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, color: textMuted }}>
-                          <span>{o}</span>
-                          <span style={{ color: gold, fontWeight: 700 }}>{p.counts[i] || 0}</span>
-                        </div>
-                      ))}
+                    <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 8 }}>
+                      {p.options.map((o, i) => {
+                        const voters = (p.voters || []).filter((v) => v.option_index === i);
+                        return (
+                          <div key={i}>
+                            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, color: textMuted }}>
+                              <span>{o}</span>
+                              <span style={{ color: gold, fontWeight: 700 }}>{p.counts[i] || 0}</span>
+                            </div>
+                            {voters.length > 0 && (
+                              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
+                                {voters.map((v) => (
+                                  <span key={v.member_id} style={{ fontSize: 11, color: textLight, background: cardBg, border: `1px solid ${darkGold}`, borderRadius: 999, padding: "2px 9px" }}>
+                                    {v.name}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
-                    <div style={{ marginTop: 6, fontSize: 11, color: textMuted }}>Total: {p.total} voto(s)</div>
+                    <div style={{ marginTop: 8, fontSize: 11, color: textMuted }}>Total: {p.total} voto(s)</div>
                   </div>
                 ))}
               </div>

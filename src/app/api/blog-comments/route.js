@@ -7,6 +7,20 @@ import { sendCommentReplyNotification } from "@/lib/email";
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+// Añade member_id a blog_comments (idempotente) y rellena los viejos.
+// El autor se ancla al MIEMBRO para que funcione con Google o Discord.
+async function ensureCommentsMember(sql) {
+  await sql`ALTER TABLE blog_comments ADD COLUMN IF NOT EXISTS member_id INTEGER`;
+  await sql`
+    UPDATE blog_comments bc
+    SET member_id = m.id
+    FROM members m
+    WHERE bc.member_id IS NULL
+      AND ((bc.discord_id IS NOT NULL AND bc.discord_id = m.discord_id)
+        OR (bc.discord_username IS NOT NULL AND bc.discord_username = m.social_discord))
+  `;
+}
+
 // GET - Obtener comentarios de un post
 export async function GET(request) {
   try {
@@ -18,8 +32,10 @@ export async function GET(request) {
     }
 
     const sql = getDb();
+    await ensureCommentsMember(sql);
 
-    // Obtener todos los comentarios del post (incluyendo respuestas)
+    // Obtener todos los comentarios del post (incluyendo respuestas).
+    // Enlaza el autor por member_id (cualquier proveedor); respaldo por social_discord.
     const comments = await sql`
       SELECT
         bc.*,
@@ -28,7 +44,7 @@ export async function GET(request) {
         m.rank as member_rank,
         m.level_rank as member_level
       FROM blog_comments bc
-      LEFT JOIN members m ON bc.discord_username = m.social_discord
+      LEFT JOIN members m ON m.id = bc.member_id OR (bc.member_id IS NULL AND bc.discord_username = m.social_discord)
       WHERE bc.post_id = ${postId}
       ORDER BY bc.created_at ASC
     `;
@@ -86,20 +102,23 @@ export async function POST(request) {
     }
 
     const sql = getDb();
+    await ensureCommentsMember(sql);
 
-    // Crear el comentario
+    // Crear el comentario (anclado al miembro; discord_* se conservan para display/legacy)
     const [newComment] = await sql`
       INSERT INTO blog_comments (
         post_id,
         parent_comment_id,
         discord_id,
         discord_username,
+        member_id,
         content
       ) VALUES (
         ${postId},
         ${parentCommentId || null},
-        ${session.user.id || null},
+        ${session.user.discordId || session.user.id || null},
         ${session.user.name || session.user.email},
+        ${session.user.memberId || null},
         ${content.trim()}
       )
       RETURNING *
@@ -112,7 +131,7 @@ export async function POST(request) {
         const [parentComment] = await sql`
           SELECT bc.*, m.email, m.name as member_name
           FROM blog_comments bc
-          LEFT JOIN members m ON bc.discord_id = m.discord_id OR bc.discord_username = m.social_discord
+          LEFT JOIN members m ON m.id = bc.member_id OR (bc.member_id IS NULL AND (bc.discord_id = m.discord_id OR bc.discord_username = m.social_discord))
           WHERE bc.id = ${parentCommentId}
         `;
 
@@ -122,15 +141,12 @@ export async function POST(request) {
         `;
 
         // Obtener info del autor de la respuesta
-        const [replyAuthor] = await sql`
-          SELECT name FROM members
-          WHERE discord_id = ${session.user.discordId}
-             OR social_discord = ${session.user.name}
-          LIMIT 1
-        `;
+        const [replyAuthor] = session.user.memberId
+          ? await sql`SELECT name FROM members WHERE id = ${session.user.memberId} LIMIT 1`
+          : await sql`SELECT name FROM members WHERE social_discord = ${session.user.name} LIMIT 1`;
 
         // Si el autor del comentario padre tiene email y no es el mismo que responde, enviar notificación
-        if (parentComment?.email && parentComment.discord_id !== session.user.discordId) {
+        if (parentComment?.email && parentComment.member_id !== (session.user.memberId || null)) {
           await sendCommentReplyNotification({
             authorEmail: parentComment.email,
             authorName: parentComment.member_name || parentComment.discord_username,
@@ -171,6 +187,7 @@ export async function DELETE(request) {
     }
 
     const sql = getDb();
+    await ensureCommentsMember(sql);
 
     // Verificar si el comentario existe y si el usuario es el autor o admin
     const [comment] = await sql`
@@ -181,7 +198,10 @@ export async function DELETE(request) {
       return NextResponse.json({ error: "Comentario no encontrado" }, { status: 404 });
     }
 
-    const isAuthor = comment.discord_username === session.user.name || comment.discord_id === session.user.id;
+    const isAuthor =
+      (session.user.memberId && comment.member_id === session.user.memberId) ||
+      comment.discord_username === session.user.name ||
+      comment.discord_id === session.user.id;
     const isAdmin = session.user.permissions?.is_admin;
 
     if (!isAuthor && !isAdmin) {
