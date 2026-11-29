@@ -644,10 +644,15 @@ export default function AdminDashboard() {
   const [subscribers, setSubscribers] = useState([]);
   const [subscriberStats, setSubscriberStats] = useState(null);
   const [notifForm, setNotifForm] = useState({ title: "", body: "", url: "", detail: "" });
+  const [expandedNotif, setExpandedNotif] = useState({}); // { [logId]: true } detalle por dispositivo
+  const [notifAudience, setNotifAudience] = useState({ type: "all", value: "" }); // audiencia: todos/raza/rango
   const [notifSending, setNotifSending] = useState(false);
   const [notifResult, setNotifResult] = useState("");
   const [pushCount, setPushCount] = useState(null);
   const [pushLog, setPushLog] = useState([]);
+  const [polls, setPolls] = useState([]);
+  const [pollForm, setPollForm] = useState({ question: "", options: ["", ""] });
+  const [pollSaving, setPollSaving] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [orgEntries, setOrgEntries] = useState([]);
   const [orgSaving, setOrgSaving] = useState(false);
@@ -740,7 +745,7 @@ export default function AdminDashboard() {
     if (typeof window !== 'undefined') {
       window.location.hash = activeSection;
     }
-    if (activeSection === "notifications") loadPushCount();
+    if (activeSection === "notifications") { loadPushCount(); loadPolls(); }
     if (activeSection === "organigrama") loadOrg();
     if (activeSection === "finance") loadFinance(finYear);
   }, [activeSection]);
@@ -1175,6 +1180,50 @@ export default function AdminDashboard() {
     } catch (_e) {}
   };
 
+  const loadPolls = async () => {
+    try {
+      const res = await fetch("/api/admin/polls");
+      const d = await res.json();
+      if (res.ok) setPolls(d.polls || []);
+    } catch (_e) {}
+  };
+
+  const handleCreatePoll = async () => {
+    const opts = pollForm.options.map((o) => o.trim()).filter(Boolean);
+    if (!pollForm.question.trim() || opts.length < 2) {
+      alert("Escribe la pregunta y al menos 2 opciones.");
+      return;
+    }
+    setPollSaving(true);
+    try {
+      const res = await fetch("/api/admin/polls", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "create", question: pollForm.question.trim(), options: opts }),
+      });
+      if (res.ok) {
+        setPollForm({ question: "", options: ["", ""] });
+        loadPolls();
+      } else {
+        const d = await res.json();
+        alert(d.error || "No se pudo crear la encuesta.");
+      }
+    } catch (e) { alert(e.message); }
+    setPollSaving(false);
+  };
+
+  const handleClosePoll = async (pollId) => {
+    if (!confirm("¿Cerrar esta votación? Ya no se podrá votar.")) return;
+    try {
+      const res = await fetch("/api/admin/polls", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "close", pollId }),
+      });
+      if (res.ok) loadPolls();
+    } catch (_e) {}
+  };
+
   const loadOrg = async () => {
     try {
       const res = await fetch("/api/admin/org");
@@ -1252,15 +1301,17 @@ export default function AdminDashboard() {
     setNotifSending(true);
     setNotifResult("");
     try {
+      const audience = notifAudience.type === "all" || !notifAudience.value ? null : notifAudience;
       const res = await fetch("/api/admin/push", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(notifForm),
+        body: JSON.stringify({ ...notifForm, audience }),
       });
       const data = await res.json();
       if (res.ok) {
         setNotifResult(`✅ Enviada a ${data.sent} dispositivo(s)${data.removed ? ` · ${data.removed} inactivos limpiados` : ""}`);
         setNotifForm({ title: "", body: "", url: "", detail: "" });
+        setNotifAudience({ type: "all", value: "" });
         loadPushCount();
       } else {
         setNotifResult("❌ " + (data.error || "Error al enviar"));
@@ -4880,9 +4931,56 @@ export default function AdminDashboard() {
               onChange={(val) => setNotifForm({ ...notifForm, url: val })}
               placeholder="/#roster, /#events o una URL completa"
             />
+
+            {/* Audiencia: a quién se envía */}
+            <div style={{ marginTop: 14 }}>
+              <label style={{ display: "block", color: textMuted, fontSize: 11, marginBottom: 4 }}>Enviar a</label>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <select
+                  value={notifAudience.type}
+                  onChange={(e) => setNotifAudience({ type: e.target.value, value: "" })}
+                  style={{ flex: "1 1 140px", padding: "10px 12px", background: bg, border: `1.5px solid ${darkGold}`, borderRadius: 6, color: textLight, fontSize: 14, fontFamily: "inherit", cursor: "pointer" }}
+                >
+                  <option value="all">Todos los suscritos</option>
+                  <option value="race">Por raza</option>
+                  <option value="rank">Por rango</option>
+                </select>
+                {notifAudience.type === "race" && (
+                  <select
+                    value={notifAudience.value}
+                    onChange={(e) => setNotifAudience({ ...notifAudience, value: e.target.value })}
+                    style={{ flex: "1 1 140px", padding: "10px 12px", background: bg, border: `1.5px solid ${darkGold}`, borderRadius: 6, color: textLight, fontSize: 14, fontFamily: "inherit", cursor: "pointer" }}
+                  >
+                    <option value="">Elige raza…</option>
+                    <option value="Protoss">Protoss</option>
+                    <option value="Terran">Terran</option>
+                    <option value="Zerg">Zerg</option>
+                  </select>
+                )}
+                {notifAudience.type === "rank" && (
+                  <select
+                    value={notifAudience.value}
+                    onChange={(e) => setNotifAudience({ ...notifAudience, value: e.target.value })}
+                    style={{ flex: "1 1 140px", padding: "10px 12px", background: bg, border: `1.5px solid ${darkGold}`, borderRadius: 6, color: textLight, fontSize: 14, fontFamily: "inherit", cursor: "pointer" }}
+                  >
+                    <option value="">Elige rango…</option>
+                    <option value="Lider">Líder</option>
+                    <option value="Oficial">Oficial</option>
+                    <option value="Miembro">Miembro</option>
+                    <option value="Recruit">Recluta</option>
+                  </select>
+                )}
+              </div>
+              {notifAudience.type !== "all" && (
+                <p style={{ color: textMuted, fontSize: 11, marginTop: 6, marginBottom: 0 }}>
+                  Solo llega a miembros logueados que activaron avisos y coinciden con el filtro.
+                </p>
+              )}
+            </div>
+
             <div style={{ display: "flex", gap: 12, marginTop: 20, alignItems: "center", flexWrap: "wrap" }}>
               <Button onClick={handleSendNotification} loading={notifSending}>
-                Enviar a todos
+                {notifAudience.type === "all" || !notifAudience.value ? "Enviar a todos" : `Enviar a ${notifAudience.value}`}
               </Button>
               {notifResult && <span style={{ color: textMuted, fontSize: 13 }}>{notifResult}</span>}
             </div>
@@ -4913,31 +5011,130 @@ export default function AdminDashboard() {
                       <span>Tipo: {n.kind}</span>
                       <span>Enviadas: <strong style={{ color: gold }}>{n.sent}</strong>/{n.total}</span>
                     </div>
-                    {Array.isArray(n.results) && n.results.length > 0 && (
-                      <div style={{ marginTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                        {(() => {
-                          const groups = {};
-                          for (const r of n.results) {
-                            const k = `${r.device}|${r.status}`;
-                            groups[k] = (groups[k] || 0) + 1;
-                          }
-                          const styleFor = {
-                            ok: { label: "✓", bg: "rgba(76,201,130,0.12)", border: "rgba(76,201,130,0.4)", color: "#7ee0a6" },
-                            expired: { label: "inactivo", bg: "rgba(255,255,255,0.05)", border: darkGold, color: textMuted },
-                            error: { label: "✗ falló", bg: "rgba(201,76,76,0.12)", border: "rgba(201,76,76,0.45)", color: "#e79a9a" },
-                          };
-                          return Object.entries(groups).map(([k, count]) => {
-                            const [device, status] = k.split("|");
-                            const m = styleFor[status] || styleFor.error;
-                            return (
-                              <span key={k} style={{ fontSize: 11, padding: "3px 9px", borderRadius: 999, background: m.bg, border: `1px solid ${m.border}`, color: m.color, fontFamily: "'Oxanium', sans-serif" }}>
-                                {device} · {m.label}{count > 1 ? ` ×${count}` : ""}
+                    {Array.isArray(n.results) && n.results.length > 0 && (() => {
+                      const groups = {};
+                      for (const r of n.results) {
+                        const k = `${r.device}|${r.status}`;
+                        groups[k] = (groups[k] || 0) + 1;
+                      }
+                      const styleFor = {
+                        ok: { label: "✓ llegó", bg: "rgba(76,201,130,0.12)", border: "rgba(76,201,130,0.4)", color: "#7ee0a6" },
+                        expired: { label: "inactivo", bg: "rgba(255,255,255,0.05)", border: darkGold, color: textMuted },
+                        error: { label: "✗ falló", bg: "rgba(201,76,76,0.12)", border: "rgba(201,76,76,0.45)", color: "#e79a9a" },
+                      };
+                      const open = !!expandedNotif[n.id];
+                      const okCount = n.results.filter((r) => r.status === "ok").length;
+                      const failCount = n.results.length - okCount;
+                      return (
+                        <div style={{ marginTop: 8 }}>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedNotif((p) => ({ ...p, [n.id]: !p[n.id] }))}
+                            style={{
+                              display: "inline-flex", alignItems: "center", gap: 6,
+                              background: "transparent", border: `1px solid ${darkGold}`,
+                              borderRadius: 999, padding: "4px 12px", cursor: "pointer",
+                              color: gold, fontSize: 11.5, fontFamily: "'Oxanium', sans-serif",
+                            }}
+                            aria-expanded={open}
+                          >
+                            <span style={{ display: "inline-block", transform: open ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>▸</span>
+                            {open ? "Ocultar dispositivos" : `Ver dispositivos (${n.results.length})`}
+                            {!open && (
+                              <span style={{ color: textMuted }}>
+                                · {okCount} ok{failCount > 0 ? ` · ${failCount} no` : ""}
                               </span>
-                            );
-                          });
-                        })()}
-                      </div>
-                    )}
+                            )}
+                          </button>
+                          {open && (
+                            <div style={{ marginTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                              {Object.entries(groups).map(([k, count]) => {
+                                const [device, status] = k.split("|");
+                                const m = styleFor[status] || styleFor.error;
+                                return (
+                                  <span key={k} style={{ fontSize: 11, padding: "3px 9px", borderRadius: 999, background: m.bg, border: `1px solid ${m.border}`, color: m.color, fontFamily: "'Oxanium', sans-serif" }}>
+                                    {device} · {m.label}{count > 1 ? ` ×${count}` : ""}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                ))}
+              </div>
+            )}
+          </AdminCard>
+
+          <AdminCard title="Votaciones del clan" style={{ marginTop: 20 }}>
+            <p style={{ color: textMuted, fontSize: 13, marginTop: 0 }}>
+              Crea una encuesta y los miembros logueados votan desde la página de Inicio. Al crear una
+              nueva, la anterior se cierra automáticamente (hay una activa a la vez).
+            </p>
+            <Input
+              label="Pregunta"
+              value={pollForm.question}
+              onChange={(val) => setPollForm({ ...pollForm, question: val })}
+              placeholder="Ej: ¿Qué día hacemos el próximo showmatch?"
+            />
+            <label style={{ display: "block", color: textMuted, fontSize: 11, marginBottom: 4 }}>Opciones</label>
+            {pollForm.options.map((opt, i) => (
+              <div key={i} style={{ display: "flex", gap: 8, marginBottom: 8, alignItems: "center" }}>
+                <input
+                  value={opt}
+                  onChange={(e) => {
+                    const next = [...pollForm.options];
+                    next[i] = e.target.value;
+                    setPollForm({ ...pollForm, options: next });
+                  }}
+                  placeholder={`Opción ${i + 1}`}
+                  style={{ flex: 1, padding: "8px 12px", background: bg, border: `1px solid ${darkGold}`, borderRadius: 4, color: textLight, fontSize: 13, outline: "none" }}
+                />
+                {pollForm.options.length > 2 && (
+                  <button
+                    onClick={() => setPollForm({ ...pollForm, options: pollForm.options.filter((_, j) => j !== i) })}
+                    style={{ background: "transparent", border: `1px solid ${darkGold}`, borderRadius: 4, color: "#e79a9a", cursor: "pointer", padding: "6px 10px", fontSize: 12 }}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            ))}
+            <div style={{ display: "flex", gap: 12, marginTop: 6, alignItems: "center", flexWrap: "wrap" }}>
+              {pollForm.options.length < 6 && (
+                <button
+                  onClick={() => setPollForm({ ...pollForm, options: [...pollForm.options, ""] })}
+                  style={{ background: "transparent", border: `1px solid ${darkGold}`, borderRadius: 6, color: gold, cursor: "pointer", padding: "8px 14px", fontSize: 13, fontFamily: "'Oxanium', sans-serif" }}
+                >
+                  + Agregar opción
+                </button>
+              )}
+              <Button onClick={handleCreatePoll} loading={pollSaving}>Crear votación</Button>
+            </div>
+
+            {polls.length > 0 && (
+              <div style={{ marginTop: 20, display: "flex", flexDirection: "column", gap: 10 }}>
+                {polls.map((p) => (
+                  <div key={p.id} style={{ background: bg, border: `1px solid ${darkGold}`, borderRadius: 8, padding: 12 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                      <strong style={{ color: textLight, fontSize: 14 }}>{p.question}</strong>
+                      {p.is_active ? (
+                        <button onClick={() => handleClosePoll(p.id)} style={{ background: "transparent", border: "1px solid rgba(201,76,76,0.45)", borderRadius: 999, color: "#e79a9a", cursor: "pointer", padding: "3px 12px", fontSize: 11.5, fontFamily: "'Oxanium', sans-serif" }}>Cerrar</button>
+                      ) : (
+                        <span style={{ fontSize: 11, color: textMuted, border: `1px solid ${darkGold}`, borderRadius: 999, padding: "3px 10px" }}>Cerrada</span>
+                      )}
+                    </div>
+                    <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
+                      {p.options.map((o, i) => (
+                        <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, color: textMuted }}>
+                          <span>{o}</span>
+                          <span style={{ color: gold, fontWeight: 700 }}>{p.counts[i] || 0}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ marginTop: 6, fontSize: 11, color: textMuted }}>Total: {p.total} voto(s)</div>
                   </div>
                 ))}
               </div>

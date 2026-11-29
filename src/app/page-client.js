@@ -1,13 +1,15 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useSession } from "next-auth/react";
+import { useSession, signIn } from "next-auth/react";
 import Link from "next/link";
 import { SocialIcons } from "@/components/SocialIcons";
 import SubscribeForm from "@/components/SubscribeForm";
 import PushControls from "@/components/PushControls";
 import CalendarSection, { EVENT_TYPES } from "@/components/CalendarSection";
 import Organigrama from "@/components/Organigrama";
+import ActivePoll from "@/components/ActivePoll";
+import MemberFinance from "@/components/MemberFinance";
 import { getVideoEmbedUrl } from "@/lib/video-utils";
 
 // ============================================================
@@ -1326,6 +1328,8 @@ function VideosSection({ videos }) {
 }
 
 function RosterSection({ members, org }) {
+  const { status: authStatus } = useSession();
+  const isMember = authStatus === "authenticated";
   const [sortBy, setSortBy] = useState("level");
   const [selectedMember, setSelectedMember] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -1414,7 +1418,16 @@ function RosterSection({ members, org }) {
 
   return (
     <div>
-      <Organigrama org={org} members={members} />
+      {isMember ? (
+        <Organigrama org={org} members={members} />
+      ) : (
+        <div style={{ textAlign: "center", padding: "22px 16px", marginBottom: 20, border: `1px dashed ${darkGold}`, borderRadius: 12, color: textMuted, fontSize: 13 }}>
+          El organigrama del clan es visible solo para miembros.{" "}
+          <button onClick={() => signIn()} style={{ background: "none", border: "none", color: gold, cursor: "pointer", font: "inherit", textDecoration: "underline", padding: 0 }}>
+            Inicia sesión
+          </button>{" "}para verlo.
+        </div>
+      )}
 
       <SectionTitle>
         Miembros del clan ({searchQuery ? `${filtered.length} / ${members.length}` : members.length})
@@ -2770,6 +2783,12 @@ function LandingSections({ posts = [], members = [], videos = [], session, onTab
 
   return (
     <>
+      {/* Votación activa del clan (votar requiere login) */}
+      <ActivePoll />
+
+      {/* Resumen de finanzas: solo visible para miembros logueados */}
+      <MemberFinance />
+
       {/* NOTICIAS */}
       {topPosts.length > 0 && (
         <section className="lz-band">

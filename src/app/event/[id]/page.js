@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
+import EventRsvp from '@/components/EventRsvp';
 
 export const dynamic = 'force-dynamic';
 
@@ -112,6 +113,8 @@ export default async function EventPage({ params }) {
             </a>
           )}
         </div>
+
+        <EventRsvp eventId={event.id} accent={meta.color} />
 
         {yt && (
           <div style={{ marginTop: 28, aspectRatio: '16 / 9', borderRadius: 12, overflow: 'hidden', border: `1px solid ${C.line}` }}>

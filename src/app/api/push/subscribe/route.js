@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { saveSubscription } from "@/lib/push";
 
 export async function POST(request) {
@@ -7,7 +9,13 @@ export async function POST(request) {
     const subscription = body.subscription || body; // compat: acepta {subscription, topics} o la suscripción cruda
     const topics = body.topics;
     const userAgent = request.headers.get("user-agent") || null;
-    await saveSubscription(subscription, userAgent, topics);
+
+    // Si el usuario está logueado, vinculamos su discord_id para poder
+    // enviar notificaciones segmentadas por raza/rango.
+    const session = await getServerSession(authOptions);
+    const discordId = session?.user?.discordId || null;
+
+    await saveSubscription(subscription, userAgent, topics, discordId);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json({ ok: false, error: error.message }, { status: 400 });

@@ -31,9 +31,11 @@ export async function ensurePushTable(sql) {
   `;
   // topics = CSV de temas elegidos; NULL/'' = recibe todo
   await sql`ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS topics TEXT`;
+  // discord_id del miembro logueado al suscribirse (para enviar por raza/rango)
+  await sql`ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS discord_id TEXT`;
 }
 
-export async function saveSubscription(subscription, userAgent, topics) {
+export async function saveSubscription(subscription, userAgent, topics, discordId) {
   const sql = getDb();
   await ensurePushTable(sql);
   const { endpoint } = subscription;
@@ -43,11 +45,14 @@ export async function saveSubscription(subscription, userAgent, topics) {
     throw new Error("Suscripción inválida");
   }
   const topicsCsv = Array.isArray(topics) && topics.length ? topics.join(",") : null;
+  const did = discordId || null;
   await sql`
-    INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_agent, topics)
-    VALUES (${endpoint}, ${p256dh}, ${auth}, ${userAgent || null}, ${topicsCsv})
+    INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_agent, topics, discord_id)
+    VALUES (${endpoint}, ${p256dh}, ${auth}, ${userAgent || null}, ${topicsCsv}, ${did})
     ON CONFLICT (endpoint)
-    DO UPDATE SET p256dh = ${p256dh}, auth = ${auth}, user_agent = ${userAgent || null}, topics = ${topicsCsv}
+    DO UPDATE SET p256dh = ${p256dh}, auth = ${auth}, user_agent = ${userAgent || null},
+                 topics = ${topicsCsv},
+                 discord_id = COALESCE(${did}, push_subscriptions.discord_id)
   `;
 }
 
@@ -118,12 +123,26 @@ export async function sendPushToAll(payload, meta = {}) {
 
   // Filtrar por tema: una suscripción sin temas (NULL) recibe todo
   const topic = payload.topic || null;
-  const targets = topic
+  let targets = topic
     ? subs.filter((s) => {
         if (!s.topics) return true;
         return s.topics.split(",").map((t) => t.trim()).filter(Boolean).includes(topic);
       })
     : subs;
+
+  // Filtrar por audiencia (raza / rango): solo dispositivos de miembros que coincidan.
+  // audience = { type: 'all' | 'race' | 'rank', value }
+  const audience = meta.audience;
+  if (audience && audience.type && audience.type !== "all" && audience.value) {
+    let allowed = [];
+    if (audience.type === "race") {
+      allowed = await sql`SELECT discord_id FROM members WHERE discord_id IS NOT NULL AND LOWER(main_race) = ${String(audience.value).toLowerCase()}`;
+    } else if (audience.type === "rank") {
+      allowed = await sql`SELECT discord_id FROM members WHERE discord_id IS NOT NULL AND LOWER(rank) = ${String(audience.value).toLowerCase()}`;
+    }
+    const ids = new Set(allowed.map((r) => String(r.discord_id)));
+    targets = targets.filter((s) => s.discord_id && ids.has(String(s.discord_id)));
+  }
 
   const body = JSON.stringify(payload);
 
