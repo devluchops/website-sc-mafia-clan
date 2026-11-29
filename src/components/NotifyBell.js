@@ -94,11 +94,21 @@ export default function NotifyBell() {
     );
     loadItems();
     refreshSub();
-    const onVis = () => {
-      if (document.visibilityState === "visible") { loadItems(); refreshSub(); }
-    };
+    // Recargar al volver a la app. En iOS (PWA) 'visibilitychange' no siempre
+    // dispara al reabrir desde el multitarea; 'pageshow' (bfcache) y 'focus' sí.
+    const reload = () => { loadItems(); refreshSub(); };
+    const onVis = () => { if (document.visibilityState === "visible") reload(); };
     document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
+    window.addEventListener("pageshow", reload);
+    window.addEventListener("focus", reload);
+    // Backstop: mientras la app está visible, refrescar cada 60s.
+    const interval = setInterval(() => { if (document.visibilityState === "visible") reload(); }, 60000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("pageshow", reload);
+      window.removeEventListener("focus", reload);
+      clearInterval(interval);
+    };
   }, [loadItems, refreshSub]);
 
   // Avisos realmente visibles para este dispositivo (descartados no reaparecen)

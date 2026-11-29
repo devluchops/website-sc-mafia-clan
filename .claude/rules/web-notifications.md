@@ -36,6 +36,10 @@ acepta un flag `notify` en el body y lo dispara con `sendPushToAll` (no bloquea 
 - No-leídos por dispositivo con `localStorage`: `mafia_notif_last_seen_id`, `mafia_notif_hidden_before_id`
   (botón "Limpiar"), `mafia_notif_dismissed_ids` (✕ por aviso).
 - **Dispositivo nuevo arranca "al día":** en la primera carga guarda el max id como visto (no marca el historial como nuevo).
+- **Recarga al reabrir la app:** además de `visibilitychange`, escucha `pageshow` (bfcache) y `focus` + un intervalo
+  de 60s mientras está visible. En iOS (PWA) `visibilitychange` no siempre dispara al volver del multitarea, y la
+  campana se quedaba congelada con la lista vieja (no mostraba los avisos nuevos). Los filtros por dispositivo
+  (dismissed / hidden_before / last_seen en localStorage) se respetan igual al recargar.
 - Badge rojo en el ícono (Badging API en `public/sw.js`, contador en IndexedDB); se limpia al abrir/ver.
 
 ### Cron — recordatorios de eventos + cumpleaños (`/api/cron/event-reminders`)
