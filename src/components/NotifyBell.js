@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import PushControls from "./PushControls";
 
 const SEEN_KEY = "mafia_notif_last_seen_id";
+const HIDDEN_KEY = "mafia_notif_hidden_before_id"; // oculta todos los avisos con id <= este valor
+const DISMISSED_KEY = "mafia_notif_dismissed_ids"; // ids descartados uno por uno
 
 function Bell({ size = 26, color = "#15110a" }) {
   return (
@@ -37,16 +39,25 @@ export default function NotifyBell() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [lastSeen, setLastSeen] = useState(0);
+  const [hiddenBefore, setHiddenBefore] = useState(0);
+  const [dismissed, setDismissed] = useState([]);
   const [subscribed, setSubscribed] = useState(false);
   const [pushSupported, setPushSupported] = useState(false);
   const [showManage, setShowManage] = useState(false);
 
-  const readLastSeen = () => {
-    try { return parseInt(localStorage.getItem(SEEN_KEY) || "0", 10) || 0; } catch (_e) { return 0; }
+  const readInt = (key) => {
+    try { return parseInt(localStorage.getItem(key) || "0", 10) || 0; } catch (_e) { return 0; }
+  };
+  const readDismissed = () => {
+    try {
+      const raw = localStorage.getItem(DISMISSED_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_e) { return []; }
   };
 
   const loadItems = useCallback(() => {
-    fetch("/api/notifications")
+    fetch("/api/notifications", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setItems(Array.isArray(d.items) ? d.items : []))
       .catch(() => {});
@@ -63,7 +74,9 @@ export default function NotifyBell() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     setMounted(true);
-    setLastSeen(readLastSeen());
+    setLastSeen(readInt(SEEN_KEY));
+    setHiddenBefore(readInt(HIDDEN_KEY));
+    setDismissed(readDismissed());
     setPushSupported(
       "serviceWorker" in navigator && "PushManager" in window && "Notification" in window
     );
@@ -76,20 +89,49 @@ export default function NotifyBell() {
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [loadItems, refreshSub]);
 
-  const maxId = items.reduce((m, it) => (it.id > m ? it.id : m), 0);
-  const unread = items.filter((it) => it.id > lastSeen).length;
+  // Avisos realmente visibles para este dispositivo (descartados no reaparecen)
+  const visibleItems = items
+    .filter((it) => it.id > hiddenBefore && !dismissed.includes(it.id))
+    .sort((a, b) => b.id - a.id);
 
-  const markAllSeen = () => {
-    if (!maxId) return;
-    setLastSeen(maxId);
-    try { localStorage.setItem(SEEN_KEY, String(maxId)); } catch (_e) {}
-    // Baja también el badge rojo del ícono
+  const maxId = items.reduce((m, it) => (it.id > m ? it.id : m), 0);
+  const unread = visibleItems.filter((it) => it.id > lastSeen).length;
+
+  const clearBadge = () => {
     if ("clearAppBadge" in navigator) { try { navigator.clearAppBadge().catch(() => {}); } catch (_e) {} }
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.ready
         .then((r) => r.active && r.active.postMessage({ type: "clear-badge" }))
         .catch(() => {});
     }
+  };
+
+  const markAllSeen = () => {
+    if (!maxId) return;
+    setLastSeen(maxId);
+    try { localStorage.setItem(SEEN_KEY, String(maxId)); } catch (_e) {}
+    clearBadge();
+  };
+
+  // Borrar todos los avisos actuales: no vuelven a aparecer, los nuevos (id mayor) sí
+  const clearAll = () => {
+    if (!maxId) return;
+    setHiddenBefore(maxId);
+    try { localStorage.setItem(HIDDEN_KEY, String(maxId)); } catch (_e) {}
+    setLastSeen(maxId);
+    try { localStorage.setItem(SEEN_KEY, String(maxId)); } catch (_e) {}
+    clearBadge();
+  };
+
+  // Descartar un aviso individual
+  const dismissOne = (id) => {
+    setDismissed((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id];
+      try { localStorage.setItem(DISMISSED_KEY, JSON.stringify(next)); } catch (_e) {}
+      return next;
+    });
+    clearBadge();
   };
 
   const openInbox = () => {
@@ -133,6 +175,11 @@ export default function NotifyBell() {
             <div className="notify-inbox-head">
               <span className="notify-inbox-ico"><Bell size={20} color="#ffc24e" /></span>
               <h3>Avisos del clan</h3>
+              {visibleItems.length > 0 && (
+                <button className="notify-clear" onClick={clearAll} aria-label="Borrar todos los avisos">
+                  Limpiar
+                </button>
+              )}
             </div>
 
             {pushSupported && !subscribed && (
@@ -143,10 +190,10 @@ export default function NotifyBell() {
             )}
 
             <div className="notify-feed">
-              {items.length === 0 ? (
+              {visibleItems.length === 0 ? (
                 <p className="notify-feed-empty">Todavía no hay avisos.</p>
               ) : (
-                items.map((it) => {
+                visibleItems.map((it) => {
                   const isUnread = it.id > lastSeen;
                   const clickable = !!it.url;
                   return (
@@ -157,6 +204,13 @@ export default function NotifyBell() {
                       role={clickable ? "button" : undefined}
                       tabIndex={clickable ? 0 : undefined}
                     >
+                      <button
+                        className="nfi-x"
+                        onClick={(e) => { e.stopPropagation(); dismissOne(it.id); }}
+                        aria-label="Descartar aviso"
+                      >
+                        ✕
+                      </button>
                       <div className="nfi-top">
                         {isUnread && <span className="nfi-dot" aria-hidden="true" />}
                         <strong className="nfi-title">{it.title}</strong>
