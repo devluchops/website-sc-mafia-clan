@@ -2842,6 +2842,16 @@ export default function AdminDashboard() {
                       })
                     : 'Nunca';
 
+                  const rulesAccepted = !!member.rules_accepted_at;
+                  const rulesAcceptedDate = rulesAccepted
+                    ? new Date(member.rules_accepted_at).toLocaleDateString('es-ES', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        timeZone: 'America/Lima'
+                      })
+                    : null;
+
                   // Determinar estado general
                   const isComplete = hasEmail && isVerified && hasDiscord;
                   const needsSetup = !hasEmail || !hasDiscord;
@@ -2963,6 +2973,19 @@ export default function AdminDashboard() {
                               📱 {member.phone}
                             </span>
                           )}
+
+                          {/* Aceptación de reglas */}
+                          <span style={{
+                            fontSize: 10,
+                            padding: "3px 8px",
+                            borderRadius: 4,
+                            background: rulesAccepted ? "rgba(76, 201, 76, 0.15)" : "rgba(201, 140, 76, 0.15)",
+                            color: rulesAccepted ? "#4CAF50" : "#FF9800",
+                            fontWeight: 600,
+                            border: `1px solid ${rulesAccepted ? "#4CAF50" : "#FF9800"}`,
+                          }}>
+                            {rulesAccepted ? `✓ Reglas: ${rulesAcceptedDate}` : "⏳ Reglas pendientes"}
+                          </span>
 
                           {/* Último ingreso */}
                           <span style={{ fontSize: 11, color: textMuted }}>
@@ -3744,6 +3767,17 @@ export default function AdminDashboard() {
                                     <p style={{ color: gold, fontSize: 12, fontWeight: 500 }}>{fmtDateOnly(member.join_date)}</p>
                                   </div>
                                 )}
+                                <div style={{
+                                  padding: "10px 12px",
+                                  background: cardBg,
+                                  borderRadius: 6,
+                                  border: `1px solid ${rulesAccepted ? "#4CAF50" : "#FF9800"}`
+                                }}>
+                                  <p style={{ color: textMuted, fontSize: 10, marginBottom: 4, textTransform: "uppercase", letterSpacing: 0.5 }}>📜 Reglas del clan</p>
+                                  <p style={{ color: rulesAccepted ? "#4CAF50" : "#FF9800", fontSize: 12, fontWeight: 500 }}>
+                                    {rulesAccepted ? `Aceptadas el ${rulesAcceptedDate}` : "Pendiente de aceptar"}
+                                  </p>
+                                </div>
                               </div>
                             </div>
 
