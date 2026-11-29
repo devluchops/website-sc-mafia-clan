@@ -5305,6 +5305,22 @@ export default function AdminDashboard() {
           placeholder="Nombre del jugador"
         />
 
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <Input
+            label="Email (para avisos / login con Google)"
+            type="email"
+            value={memberModal.member?.email || ""}
+            onChange={(val) => setMemberModal({ ...memberModal, member: { ...memberModal.member, email: val } })}
+            placeholder="correo@ejemplo.com"
+          />
+          <Input
+            label="Usuario de Discord (login con Discord)"
+            value={memberModal.member?.social_discord || ""}
+            onChange={(val) => setMemberModal({ ...memberModal, member: { ...memberModal.member, social_discord: val } })}
+            placeholder="usuario_discord"
+          />
+        </div>
+
         <h4 style={{ color: gold, fontSize: 14, marginTop: 10, marginBottom: 10 }}>Niveles por Raza</h4>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
