@@ -3281,7 +3281,7 @@ export default function PageClient({ initialData = null, initialHash = null }) {
         />
       ) : activeTab === "events" ? (
         <main className="lz-wrap" style={{ padding: "40px 20px 64px" }}>
-          <CalendarSection events={events} />
+          <CalendarSection events={events} members={members} />
         </main>
       ) : activeTab === "roster" ? (
         <main className="lz-wrap" style={{ padding: "40px 20px 64px" }}>

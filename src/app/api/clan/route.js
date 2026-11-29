@@ -49,6 +49,7 @@ export async function GET() {
         level: m.level_rank || 'B',
         avatar: m.avatar,
         mmr: m.mmr,
+        birth_date: m.birth_date || null,
         aboutMe: m.about_me || '',
         protossLevel: m.protoss_level || '-',
         terranLevel: m.terran_level || '-',

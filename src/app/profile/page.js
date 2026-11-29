@@ -44,6 +44,7 @@ export default function ProfilePage() {
     about_me: "",
     avatar: "",
     phone: "",
+    birth_date: "",
     social_facebook: "",
     social_discord: "",
     social_tiktok: "",
@@ -71,6 +72,7 @@ export default function ProfilePage() {
           about_me: data.member.about_me || "",
           avatar: data.member.avatar || "",
           phone: data.member.phone || "",
+          birth_date: data.member.birth_date ? String(data.member.birth_date).slice(0, 10) : "",
           social_facebook: data.member.social_facebook || "",
           social_discord: data.member.social_discord || "",
           social_tiktok: data.member.social_tiktok || "",
@@ -502,6 +504,36 @@ export default function ProfilePage() {
                 fontSize: 14,
               }}
             />
+          </div>
+
+          <div style={{ marginBottom: 20 }}>
+            <label style={{
+              display: "block",
+              fontSize: 13,
+              color: textMuted,
+              marginBottom: 8,
+              letterSpacing: 1,
+              textTransform: "uppercase",
+            }}>
+              🎂 Fecha de cumpleaños
+            </label>
+            <input
+              type="date"
+              value={formData.birth_date}
+              onChange={(e) => setFormData({ ...formData, birth_date: e.target.value })}
+              style={{
+                width: "100%",
+                padding: 12,
+                background: bg,
+                border: `1px solid ${darkGold}`,
+                borderRadius: 6,
+                color: textLight,
+                fontSize: 14,
+              }}
+            />
+            <p style={{ fontSize: 11, color: textMuted, marginTop: 6, marginBottom: 0 }}>
+              El clan te saludará automáticamente el día de tu cumple.
+            </p>
           </div>
 
           <h4 style={{

@@ -91,7 +91,59 @@ export async function GET(request) {
       }
     }
 
-    return NextResponse.json({ ok: true, checked: events.length, sent });
+    // ----- Cumpleaños: solo el día que corresponde, a las 9am (Lima), una sola vez -----
+    const bdays = [];
+    try {
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS birth_date DATE`;
+      await sql`CREATE TABLE IF NOT EXISTS birthday_log (
+        member_id INTEGER NOT NULL,
+        sent_on DATE NOT NULL,
+        created_at TIMESTAMP DEFAULT NOW(),
+        PRIMARY KEY (member_id, sent_on)
+      )`;
+
+      // Partes de la fecha/hora actuales en zona America/Lima
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "America/Lima",
+        year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false,
+      }).formatToParts(new Date());
+      const get = (t) => parts.find((p) => p.type === t)?.value;
+      const limaHour = parseInt(get("hour"), 10);
+      const mmdd = `${get("month")}-${get("day")}`;
+      const todayStr = `${get("year")}-${get("month")}-${get("day")}`;
+
+      // Solo en la hora de las 9am (los runs de 9:00–9:45 caen aquí; el log evita repetir)
+      if (limaHour === 9) {
+        const cumple = await sql`
+          SELECT id, name FROM members
+          WHERE birth_date IS NOT NULL AND to_char(birth_date, 'MM-DD') = ${mmdd}
+        `;
+        for (const m of cumple) {
+          // Candado atómico: solo quien logra insertar envía (evita duplicados entre runs)
+          const lock = await sql`
+            INSERT INTO birthday_log (member_id, sent_on) VALUES (${m.id}, ${todayStr})
+            ON CONFLICT DO NOTHING RETURNING member_id
+          `;
+          if (lock.length > 0) {
+            try {
+              await sendPushToAll({
+                title: `¡Feliz cumpleaños, ${m.name}! 🎂`,
+                body: `Hoy cumple años ${m.name}. ¡Mándale saludos!`,
+                url: "/#roster",
+                tag: `bday-${m.id}-${todayStr}`,
+              });
+              bdays.push({ id: m.id, name: m.name });
+            } catch (e) {
+              console.error("Saludo de cumpleaños falló para", m.id, e.message);
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.error("Cumpleaños falló:", e.message);
+    }
+
+    return NextResponse.json({ ok: true, checked: events.length, sent, birthdays: bdays });
   } catch (error) {
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   }
