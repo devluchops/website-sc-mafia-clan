@@ -674,6 +674,35 @@ export default function AdminDashboard() {
       if (res.ok) setMemberRolesMap((m) => ({ ...m, [memberId]: d.memberRoles || next }));
     } catch (_e) {}
   };
+
+  const [memberPermsMap, setMemberPermsMap] = useState({}); // { [memberId]: {is_admin, can_...} }
+
+  const loadPermsFor = async (memberId) => {
+    try {
+      const res = await fetch(`/api/admin/members/permissions?memberId=${memberId}`);
+      const d = await res.json();
+      if (res.ok) setMemberPermsMap((m) => ({ ...m, [memberId]: d.permissions || {} }));
+    } catch (_e) {}
+  };
+
+  const toggleMemberPerm = async (memberId, key) => {
+    const current = memberPermsMap[memberId] || {};
+    const next = { ...current, [key]: !current[key] };
+    setMemberPermsMap((m) => ({ ...m, [memberId]: next })); // optimista
+    try {
+      const res = await fetch("/api/admin/members/permissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ memberId, permissions: next }),
+      });
+      const d = await res.json();
+      if (res.ok) {
+        setMemberPermsMap((m) => ({ ...m, [memberId]: d.permissions || next }));
+        loadData(); // refresca la tabla de Usuarios y Permisos
+      }
+    } catch (_e) {}
+  };
+
   const [notifSending, setNotifSending] = useState(false);
   const [notifResult, setNotifResult] = useState("");
   const [pushCount, setPushCount] = useState(null);
@@ -2944,6 +2973,7 @@ export default function AdminDashboard() {
                             } else {
                               setExpandedMember(member.id);
                               loadRolesFor(member.id);
+                              loadPermsFor(member.id);
                             }
                           }}
                         >
@@ -3023,6 +3053,46 @@ export default function AdminDashboard() {
                             )}
                           </div>
                         </div>
+
+                        {/* Permisos (solo admin / gestor de permisos) */}
+                        {(session?.user?.permissions?.is_admin || session?.user?.permissions?.can_manage_permissions) && (() => {
+                          const perms = memberPermsMap[member.id];
+                          const isAdmin = !!perms?.is_admin;
+                          const CAPS = [
+                            { key: "is_admin", label: "Admin (acceso total)" },
+                            { key: "can_publish_blog", label: "Publicar blog" },
+                            { key: "can_publish_videos", label: "Publicar videos" },
+                            { key: "can_publish_events", label: "Publicar eventos" },
+                            { key: "can_edit_rules", label: "Editar reglas" },
+                            { key: "can_manage_members", label: "Gestionar miembros" },
+                            { key: "can_manage_permissions", label: "Gestionar permisos" },
+                            { key: "can_manage_build_orders", label: "Build orders" },
+                          ];
+                          return (
+                            <div style={{ marginBottom: 16, paddingBottom: 14, borderBottom: `1px solid ${darkGold}` }}>
+                              <div style={{ color: textMuted, fontSize: 11, textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 }}>
+                                Permisos <span style={{ textTransform: "none", letterSpacing: 0 }}>(el admin tiene todo)</span>
+                              </div>
+                              {!perms ? (
+                                <span style={{ color: textMuted, fontSize: 12 }}>Cargando…</span>
+                              ) : (
+                                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 8 }}>
+                                  {CAPS.map((c) => {
+                                    const isAdminRow = c.key === "is_admin";
+                                    const checked = isAdminRow ? isAdmin : (isAdmin || !!perms[c.key]);
+                                    const disabled = !isAdminRow && isAdmin;
+                                    return (
+                                      <label key={c.key} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: textLight, cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.55 : 1 }}>
+                                        <input type="checkbox" checked={checked} disabled={disabled} onChange={() => toggleMemberPerm(member.id, c.key)} style={{ transform: "scale(1.15)", cursor: disabled ? "not-allowed" : "pointer" }} />
+                                        {c.label}
+                                      </label>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
 
                         {editingMember === member.id ? (
                           // MODO EDICIÓN
@@ -4432,12 +4502,18 @@ export default function AdminDashboard() {
 
           return (
             <AdminCard title="Usuarios y Permisos" style={{ marginBottom: 24 }}>
+              <div style={{ marginBottom: 16, padding: "10px 14px", background: "rgba(255,194,78,0.06)", border: `1px solid ${darkGold}`, borderRadius: 8 }}>
+                <p style={{ fontSize: 12.5, color: textMuted, margin: 0, lineHeight: 1.6 }}>
+                  Esta es una <strong>vista de resumen</strong>. Ahora los permisos y roles se gestionan desde cada persona en{" "}
+                  <strong style={{ color: gold }}>Miembros → Ver detalle</strong> (ahí mismo generas su link de acceso, marcas sus roles y sus permisos). Así todo vive en un solo lugar y no se desincroniza.
+                </p>
+              </div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 12 }}>
                 <p style={{ color: textMuted, fontSize: 14 }}>
                   Gestiona quién puede acceder al sitio y sus permisos. Total: <strong style={{ color: gold }}>{permissions.length}</strong>
                 </p>
                 <Button onClick={() => setDiscordUserModal({ isOpen: true, selectedMemberId: null })}>
-                  + Agregar Usuario
+                  + Dar acceso (link)
                 </Button>
               </div>
               <div style={{ overflowX: "auto" }}>
