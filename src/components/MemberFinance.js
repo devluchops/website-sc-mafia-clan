@@ -43,7 +43,7 @@ export default function MemberFinance() {
               Finanzas del clan
             </span>
             <span style={{ fontSize: 10, color: MUTED, border: `1px solid ${LINE}`, borderRadius: 999, padding: "2px 8px" }}>
-              solo miembros
+              solo socios
             </span>
           </div>
 
