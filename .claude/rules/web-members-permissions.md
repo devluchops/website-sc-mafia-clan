@@ -67,6 +67,9 @@ aceptado, no vuelve a salir.
   (GET estado + reglas; POST acepta, 401/403 si no es miembro), `src/components/RulesGate.js` (montado
   **dentro** de `SessionProvider` en `layout.js` porque usa `useSession`; no se renderiza en `/admin`
   ni `/login`). Ver también `web-auth-login`.
+- **Visible en el admin:** en **Miembros** cada fila muestra un chip "✓ Reglas: fecha" / "⏳ Reglas pendientes"
+  y el detalle (Ver detalle) una tarjeta "📜 Reglas del clan" con la fecha o "Pendiente". El GET
+  `/api/admin/members` ya hace `SELECT *`, así que `rules_accepted_at` viene solo (sin tocar la API).
 
 ### Datos útiles
 - Admins actuales: Scarface, Roma, Josech. Socio: Josech (y los que marque el dueño con el chip).
