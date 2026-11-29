@@ -437,7 +437,7 @@ function AuditLogSection() {
       ) : (
         <>
           <div style={{ overflowX: "auto" }}>
-            <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}><table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 520 }}>
+            <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}><table className="admin-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
                 <tr style={{ borderBottom: `2px solid ${darkGold}` }}>
                   <th style={thStyle}>Fecha</th>
@@ -451,7 +451,7 @@ function AuditLogSection() {
               <tbody>
                 {logs.map((log) => (
                   <tr key={log.id} style={{ borderBottom: `1px solid rgba(61,53,37,0.3)` }}>
-                    <td style={tdStyle}>
+                    <td style={tdStyle} data-label="Fecha">
                       {new Date(log.created_at).toLocaleString("es-PE", {
                         day: "2-digit",
                         month: "short",
@@ -461,7 +461,7 @@ function AuditLogSection() {
                         timeZone: "America/Lima",
                       })}
                     </td>
-                    <td style={tdStyle}>
+                    <td style={tdStyle} data-label="Acción">
                       <span style={{
                         padding: "4px 8px",
                         borderRadius: 4,
@@ -472,7 +472,7 @@ function AuditLogSection() {
                         {log.action}
                       </span>
                     </td>
-                    <td style={tdStyle}>
+                    <td style={tdStyle} data-label="Recurso">
                       {log.table_name ? (
                         <div>
                           <div style={{ fontWeight: 600 }}>{log.table_name}</div>
@@ -482,14 +482,14 @@ function AuditLogSection() {
                         <span style={{ color: textMuted, fontStyle: "italic" }}>Session</span>
                       )}
                     </td>
-                    <td style={tdStyle}>
+                    <td style={tdStyle} data-label="Actor">
                       <div>{log.actor_discord_username || "Unknown"}</div>
                       {log.is_admin && <div style={{ fontSize: 10, color: gold }}>⭐ Admin</div>}
                       {log.permission_used && !log.is_admin && (
                         <div style={{ fontSize: 10, color: textMuted }}>{log.permission_used}</div>
                       )}
                     </td>
-                    <td style={tdStyle}>
+                    <td style={tdStyle} data-label="Cambios">
                       {(() => {
                         // Helper para parsear JSON de forma segura
                         const safeParseJSON = (data) => {
@@ -578,7 +578,7 @@ function AuditLogSection() {
                         return <span style={{ color: textMuted, fontSize: 11 }}>-</span>;
                       })()}
                     </td>
-                    <td style={tdStyle}>
+                    <td style={tdStyle} data-label="IP">
                       {log.ip_address ? (
                         <span style={{ fontSize: 11, fontFamily: "monospace" }}>{log.ip_address}</span>
                       ) : (
@@ -2524,7 +2524,7 @@ export default function AdminDashboard() {
               // "Permisos" fusionado en Miembros — oculto (reversible): can: false
               { id: "permissions", label: "Permisos", can: false && (p.is_admin || p.can_manage_permissions) },
               { id: "subscribers", label: "Suscriptores", can: p.is_admin || p.can_publish_blog },
-              { id: "audit", label: "Audit Log", can: p.is_admin },
+              { id: "audit", label: "Auditoría", can: p.is_admin },
               { id: "notifications", label: "Notificaciones", can: p.is_admin || p.can_publish_events },
             ];
             return items.filter((s) => s.can).map((s) => (
@@ -2548,9 +2548,10 @@ export default function AdminDashboard() {
           { id: "organigrama", label: "Organigrama", icon: "org", can: p.is_admin || p.can_manage_members },
           { id: "finance", label: "Finanzas", icon: "finance", can: p.is_admin },
           { id: "rules", label: "Reglas", icon: "rules", can: p.is_admin || p.can_edit_rules },
-          { id: "permissions", label: "Permisos", icon: "key", can: p.is_admin || p.can_manage_permissions },
+          // "Permisos" fusionado en Miembros — oculto (reversible)
+          { id: "permissions", label: "Permisos", icon: "key", can: false && (p.is_admin || p.can_manage_permissions) },
           { id: "subscribers", label: "Suscriptores", icon: "mail", can: p.is_admin || p.can_publish_blog },
-          { id: "audit", label: "Audit Log", icon: "log", can: p.is_admin },
+          { id: "audit", label: "Auditoría", icon: "log", can: p.is_admin },
         ].filter((s) => s.can);
         const primary = all.slice(0, 4);
         const rest = all.slice(4);
@@ -4520,7 +4521,7 @@ export default function AdminDashboard() {
                 </Button>
               </div>
               <div style={{ overflowX: "auto" }}>
-                <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}><table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 520 }}>
+                <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}><table className="admin-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                   <thead>
                     <tr style={{ borderBottom: `2px solid ${darkGold}` }}>
                       <th style={{ padding: "12px 8px", textAlign: "left", color: gold, fontWeight: 600 }}>Usuario</th>
@@ -4706,7 +4707,7 @@ export default function AdminDashboard() {
 
             {/* Lista de suscriptores */}
             <div style={{ overflowX: "auto" }}>
-              <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}><table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 520 }}>
+              <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}><table className="admin-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                 <thead>
                   <tr style={{ borderBottom: `2px solid ${darkGold}` }}>
                     <th style={{ padding: "12px 8px", textAlign: "left", color: gold, fontWeight: 600 }}>Email</th>
@@ -4726,13 +4727,13 @@ export default function AdminDashboard() {
                   ) : (
                     subscribers.map((sub) => (
                       <tr key={sub.id} style={{ borderBottom: `1px solid ${darkGold}` }}>
-                        <td style={{ padding: "12px 8px", color: textLight }}>
+                        <td style={{ padding: "12px 8px", color: textLight }} data-label="Email">
                           <div style={{ fontWeight: 600 }}>{sub.email}</div>
                         </td>
-                        <td style={{ padding: "12px 8px", color: textLight }}>
+                        <td style={{ padding: "12px 8px", color: textLight }} data-label="Nombre">
                           {sub.name || <span style={{ color: textMuted, fontStyle: "italic" }}>-</span>}
                         </td>
-                        <td style={{ padding: "12px 8px", textAlign: "center" }}>
+                        <td style={{ padding: "12px 8px", textAlign: "center" }} data-label="Estado">
                           {sub.is_active ? (
                             <span style={{ color: "#4CC982", fontSize: 11, background: "rgba(76, 201, 130, 0.1)", padding: "4px 8px", borderRadius: 4 }}>
                               ✓ Activo
@@ -4743,7 +4744,7 @@ export default function AdminDashboard() {
                             </span>
                           )}
                         </td>
-                        <td style={{ padding: "12px 8px", color: textLight, fontSize: 12 }}>
+                        <td style={{ padding: "12px 8px", color: textLight, fontSize: 12 }} data-label="Fecha">
                           {new Date(sub.subscribed_at).toLocaleDateString("es-ES", {
                             day: "numeric",
                             month: "short",
@@ -4751,7 +4752,7 @@ export default function AdminDashboard() {
                             timeZone: "America/Lima",
                           })}
                         </td>
-                        <td style={{ padding: "12px 8px", textAlign: "center" }}>
+                        <td style={{ padding: "12px 8px", textAlign: "center" }} data-label="Acción">
                           <Button
                             variant={sub.is_active ? "secondary" : "primary"}
                             style={{ padding: "4px 8px", fontSize: 10 }}
