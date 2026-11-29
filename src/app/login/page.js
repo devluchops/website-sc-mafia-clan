@@ -194,6 +194,20 @@ function LoginContent() {
         >
           Inicia sesión para acceder al sitio y comentar en publicaciones
         </p>
+        <div
+          style={{
+            marginTop: 16,
+            paddingTop: 16,
+            borderTop: "1px solid #2a2215",
+            fontSize: 12,
+            color: "#8b7b5e",
+            lineHeight: 1.6,
+          }}
+        >
+          ¿Eres miembro del clan y es tu primera vez?{" "}
+          <strong style={{ color: "#ffc24e" }}>Pide tu link de acceso</strong> a un
+          administrador para vincular tu cuenta.
+        </div>
       </div>
     </div>
   );
