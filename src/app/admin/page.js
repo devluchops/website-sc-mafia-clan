@@ -2958,8 +2958,12 @@ export default function AdminDashboard() {
                               const data = await res.json();
                               if (res.ok) {
                                 const invite = `Hola ${member.name}, te damos acceso a la web del Clan MAFIA.\n\nEntra, vincula tu cuenta (Google o Discord) y completa tu perfil (cumpleaños, raza y WhatsApp). ¡Bienvenido al clan!\n\nTu link de acceso:\n${data.url}`;
-                                try { await navigator.clipboard.writeText(invite); } catch (_e) {}
-                                prompt(`Mensaje de invitación de ${member.name} (copiado). Pégalo en WhatsApp/Discord:`, invite);
+                                try {
+                                  await navigator.clipboard.writeText(invite);
+                                  showMessage(`✅ Invitación de ${member.name} copiada. Pégala en WhatsApp/Discord.`);
+                                } catch (_e) {
+                                  prompt(`Copia la invitación de ${member.name}:`, invite);
+                                }
                               } else {
                                 alert("Error: " + (data.error || "no se pudo generar"));
                               }
