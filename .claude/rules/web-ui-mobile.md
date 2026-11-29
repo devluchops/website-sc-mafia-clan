@@ -7,6 +7,11 @@ paths: ["src/**/*.js", "src/app/globals.css", "public/manifest.*", "public/sw.js
 
 ### Reglas de estilo
 - **Estilos inline** (no CSS modules). Colores con variables del tema, nunca hardcodear fuera de paleta.
+- **Nada de `window.confirm/alert/prompt`** en el admin (se ven feos, fuera de estilo). Usar:
+  - `askConfirm({ title, message, confirmLabel, danger })` → Promise<bool> para sí/no.
+  - `openConfirm({ title, message, buttons:[{label,value,variant}], onClose })` para varios botones
+    (p.ej. baja de miembro: *Eliminar y avisar / Eliminar sin avisar / Cancelar*).
+  - Mensajes informativos cortos → `showMessage("✅/❌ ...")` (toast). Todo definido en `admin/page.js`.
 - Fuente de títulos: **Oxanium** (`'Oxanium', sans-serif`). El admin usa a veces `'Cinzel', serif` en headings.
 - **Sin emojis** en textos salvo que el dueño lo pida; excepción ya aceptada: saludos festivos/cumpleaños
   (🎂 🎄 🎆) y los íconos de secciones.
