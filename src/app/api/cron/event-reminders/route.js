@@ -91,8 +91,9 @@ export async function GET(request) {
       }
     }
 
-    // ----- Cumpleaños: solo el día que corresponde, a las 9am (Lima), una sola vez -----
+    // ----- Cumpleaños + fechas especiales: el día que corresponde, 9am (Lima), una sola vez -----
     const bdays = [];
+    const holidays = [];
     try {
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS birth_date DATE`;
       await sql`CREATE TABLE IF NOT EXISTS birthday_log (
@@ -139,11 +140,34 @@ export async function GET(request) {
           }
         }
       }
+
+      // Fechas especiales del clan a MEDIANOCHE (00:00 Lima). member_id negativo = sentinela en birthday_log.
+      if (limaHour === 0) {
+        const SPECIAL = [
+          { mmdd: "12-25", key: -100, title: "¡Feliz Navidad! 🎄", body: "El Clan MAFIA te desea una feliz Navidad. ¡Gracias por ser parte de la familia!" },
+          { mmdd: "01-01", key: -101, title: "¡Feliz Año Nuevo! 🎆", body: "El Clan MAFIA te desea un gran año. ¡Nos vemos en el Fastest!" },
+        ];
+        for (const s of SPECIAL) {
+          if (mmdd !== s.mmdd) continue;
+          const lock = await sql`
+            INSERT INTO birthday_log (member_id, sent_on) VALUES (${s.key}, ${todayStr})
+            ON CONFLICT DO NOTHING RETURNING member_id
+          `;
+          if (lock.length > 0) {
+            try {
+              await sendPushToAll({ title: s.title, body: s.body, url: "/", tag: `special-${s.key}-${todayStr}` });
+              holidays.push(s.mmdd);
+            } catch (e) {
+              console.error("Saludo especial falló", s.mmdd, e.message);
+            }
+          }
+        }
+      }
     } catch (e) {
-      console.error("Cumpleaños falló:", e.message);
+      console.error("Cumpleaños/fechas especiales falló:", e.message);
     }
 
-    return NextResponse.json({ ok: true, checked: events.length, sent, birthdays: bdays });
+    return NextResponse.json({ ok: true, checked: events.length, sent, birthdays: bdays, holidays });
   } catch (error) {
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   }
