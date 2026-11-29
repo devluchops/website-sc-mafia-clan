@@ -1775,9 +1775,10 @@ export default function AdminDashboard() {
       });
       const data = await res.json();
       if (res.ok) {
-        try { await navigator.clipboard.writeText(data.url); } catch (_e) {}
-        setDiscordUserModal({ ...discordUserModal, generatedLink: data.url, generatedFor: member?.name || "" });
-        showMessage(`✅ Link de acceso generado y copiado${member ? " para " + member.name : ""}`);
+        const invite = `Hola ${member?.name || ""}, te damos acceso a la web del Clan MAFIA.\n\nEntra con este link y vincula tu cuenta (Google o Discord):\n${data.url}\n\nAl entrar, completa tu perfil (cumpleaños, raza y WhatsApp). ¡Bienvenido al clan!`;
+        try { await navigator.clipboard.writeText(invite); } catch (_e) {}
+        setDiscordUserModal({ ...discordUserModal, generatedLink: data.url, generatedInvite: invite, generatedFor: member?.name || "" });
+        showMessage(`✅ Invitación generada y copiada${member ? " para " + member.name : ""}`);
         loadData();
       } else {
         showMessage("❌ " + (data.error || "No se pudo generar el link"));
@@ -2956,8 +2957,9 @@ export default function AdminDashboard() {
                               });
                               const data = await res.json();
                               if (res.ok) {
-                                try { await navigator.clipboard.writeText(data.url); } catch (_e) {}
-                                prompt(`Link de acceso de ${member.name} (copiado). Envíaselo por WhatsApp/Discord:`, data.url);
+                                const invite = `Hola ${member.name}, te damos acceso a la web del Clan MAFIA.\n\nEntra con este link y vincula tu cuenta (Google o Discord):\n${data.url}\n\nAl entrar, completa tu perfil (cumpleaños, raza y WhatsApp). ¡Bienvenido al clan!`;
+                                try { await navigator.clipboard.writeText(invite); } catch (_e) {}
+                                prompt(`Mensaje de invitación de ${member.name} (copiado). Pégalo en WhatsApp/Discord:`, invite);
                               } else {
                                 alert("Error: " + (data.error || "no se pudo generar"));
                               }
@@ -5759,24 +5761,28 @@ export default function AdminDashboard() {
         <Select
           label="Miembro"
           value={discordUserModal.selectedMemberId || ""}
-          onChange={(val) => setDiscordUserModal({ ...discordUserModal, selectedMemberId: val, generatedLink: null })}
+          onChange={(val) => setDiscordUserModal({ ...discordUserModal, selectedMemberId: val, generatedLink: null, generatedInvite: null })}
           options={[
             "-- Seleccionar miembro --",
             ...members.map(m => `${m.id}:${m.name}`)
           ]}
         />
 
-        {discordUserModal.generatedLink && (
+        {discordUserModal.generatedInvite && (
           <div style={{ marginTop: 16, padding: 12, background: bg, border: `1px solid ${darkGold}`, borderRadius: 8 }}>
             <p style={{ fontSize: 12, color: textMuted, margin: "0 0 8px" }}>
-              Link de <strong style={{ color: gold }}>{discordUserModal.generatedFor}</strong> (copiado):
+              Mensaje de invitación para <strong style={{ color: gold }}>{discordUserModal.generatedFor}</strong> (ya copiado) — pégalo en WhatsApp/Discord:
             </p>
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <code style={{ fontSize: 12, color: textLight, wordBreak: "break-all", flex: "1 1 200px" }}>{discordUserModal.generatedLink}</code>
-              <Button variant="secondary" style={{ padding: "6px 12px", fontSize: 11 }} onClick={() => { try { navigator.clipboard.writeText(discordUserModal.generatedLink); showMessage("✅ Copiado"); } catch (_e) {} }}>
-                Copiar
-              </Button>
-            </div>
+            <textarea
+              readOnly
+              value={discordUserModal.generatedInvite}
+              rows={6}
+              onFocus={(e) => e.target.select()}
+              style={{ width: "100%", padding: 10, background: cardBg, border: `1px solid ${darkGold}`, borderRadius: 6, color: textLight, fontSize: 12.5, fontFamily: "inherit", lineHeight: 1.5, resize: "vertical", boxSizing: "border-box" }}
+            />
+            <Button variant="secondary" style={{ padding: "6px 12px", fontSize: 11, marginTop: 8 }} onClick={() => { try { navigator.clipboard.writeText(discordUserModal.generatedInvite); showMessage("✅ Mensaje copiado"); } catch (_e) {} }}>
+              Copiar mensaje
+            </Button>
           </div>
         )}
 
@@ -5789,7 +5795,7 @@ export default function AdminDashboard() {
           >
             Generar link de acceso
           </Button>
-          <Button variant="secondary" onClick={() => setDiscordUserModal({ isOpen: false, selectedMemberId: null, generatedLink: null })} style={{ flex: 1 }}>
+          <Button variant="secondary" onClick={() => setDiscordUserModal({ isOpen: false, selectedMemberId: null, generatedLink: null, generatedInvite: null })} style={{ flex: 1 }}>
             Cerrar
           </Button>
         </div>
