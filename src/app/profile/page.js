@@ -1,6 +1,6 @@
 "use client";
 
-import { useSession } from "next-auth/react";
+import { useSession, signIn } from "next-auth/react";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { SocialIcons } from "@/components/SocialIcons";
@@ -20,6 +20,25 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [member, setMember] = useState(null);
+  const [linking, setLinking] = useState(false);
+
+  const linkProvider = async (provider) => {
+    setLinking(true);
+    setMessage("");
+    try {
+      const res = await fetch("/api/link/self", { method: "POST" });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setMessage("❌ " + (d.error || "No se pudo preparar la vinculación"));
+        setLinking(false);
+        return;
+      }
+      signIn(provider, { callbackUrl: "/profile?vinculado=1" });
+    } catch (_e) {
+      setMessage("❌ Error al vincular");
+      setLinking(false);
+    }
+  };
 
   const [formData, setFormData] = useState({
     about_me: "",
@@ -202,6 +221,44 @@ export default function ProfilePage() {
             {message}
           </div>
         )}
+
+        {/* Cuentas vinculadas */}
+        <div style={{
+          background: cardBg,
+          border: `1px solid ${darkGold}`,
+          borderRadius: 10,
+          padding: 24,
+          marginBottom: 24,
+        }}>
+          <h2 style={{ fontFamily: "'Oxanium', sans-serif", fontSize: 18, fontWeight: 600, color: gold, marginBottom: 8, letterSpacing: 2 }}>
+            CUENTAS VINCULADAS
+          </h2>
+          <p style={{ fontSize: 13, color: textMuted, marginTop: 0, marginBottom: 16, lineHeight: 1.6 }}>
+            Conecta Google y/o Discord a tu cuenta. Puedes usar cualquiera de los dos para entrar.
+          </p>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <button
+              onClick={() => linkProvider("google")}
+              disabled={linking}
+              style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 16px", background: "#ffffff", color: "#1f1f1f", border: "none", borderRadius: 6, fontFamily: "'Oxanium', sans-serif", fontSize: 13, fontWeight: 600, cursor: linking ? "wait" : "pointer" }}
+            >
+              <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
+                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+              </svg>
+              Vincular Google
+            </button>
+            <button
+              onClick={() => linkProvider("discord")}
+              disabled={linking}
+              style={{ padding: "10px 16px", background: "#5865F2", color: "#fff", border: "none", borderRadius: 6, fontFamily: "'Oxanium', sans-serif", fontSize: 13, fontWeight: 600, cursor: linking ? "wait" : "pointer" }}
+            >
+              Vincular Discord
+            </button>
+          </div>
+        </div>
 
         {/* Member Info Card */}
         <div style={{

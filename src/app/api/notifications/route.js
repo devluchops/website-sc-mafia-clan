@@ -16,8 +16,8 @@ export async function GET() {
       url: r.url || null,
       created_at: r.created_at,
     }));
-    return NextResponse.json({ items });
+    return NextResponse.json({ items }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (_e) {
-    return NextResponse.json({ items: [] });
+    return NextResponse.json({ items: [] }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   }
 }
