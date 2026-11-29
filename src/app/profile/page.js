@@ -236,27 +236,42 @@ export default function ProfilePage() {
           <p style={{ fontSize: 13, color: textMuted, marginTop: 0, marginBottom: 16, lineHeight: 1.6 }}>
             Conecta Google y/o Discord a tu cuenta. Puedes usar cualquiera de los dos para entrar.
           </p>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <button
-              onClick={() => linkProvider("google")}
-              disabled={linking}
-              style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 16px", background: "#ffffff", color: "#1f1f1f", border: "none", borderRadius: 6, fontFamily: "'Oxanium', sans-serif", fontSize: 13, fontWeight: 600, cursor: linking ? "wait" : "pointer" }}
-            >
-              <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
-                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-              </svg>
-              Vincular Google
-            </button>
-            <button
-              onClick={() => linkProvider("discord")}
-              disabled={linking}
-              style={{ padding: "10px 16px", background: "#5865F2", color: "#fff", border: "none", borderRadius: 6, fontFamily: "'Oxanium', sans-serif", fontSize: 13, fontWeight: 600, cursor: linking ? "wait" : "pointer" }}
-            >
-              Vincular Discord
-            </button>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {/* Google */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 14px", border: `1px solid ${darkGold}`, borderRadius: 8 }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14 }}>
+                <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+                  <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+                  <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+                  <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+                  <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+                </svg>
+                Google
+              </span>
+              {session?.user?.hasGoogle ? (
+                <span style={{ color: "#4ee08a", fontSize: 13, fontWeight: 600 }}>✓ Vinculado</span>
+              ) : (
+                <button onClick={() => linkProvider("google")} disabled={linking}
+                  style={{ padding: "8px 16px", background: "#ffffff", color: "#1f1f1f", border: "none", borderRadius: 6, fontFamily: "'Oxanium', sans-serif", fontSize: 13, fontWeight: 600, cursor: linking ? "wait" : "pointer" }}>
+                  Vincular
+                </button>
+              )}
+            </div>
+            {/* Discord */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 14px", border: `1px solid ${darkGold}`, borderRadius: 8 }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "#8ea0ff" }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="#8ea0ff" aria-hidden="true"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.3.5c1.6.4 3 .9 4.3 1.7a16.6 16.6 0 0 0-14.9 0c1.3-.8 2.8-1.4 4.3-1.7L8.6 3a19.8 19.8 0 0 0-4.9 1.4C1.6 8 1 11.6 1.2 15.1A20 20 0 0 0 6.9 18l.6-.9c-.8-.3-1.6-.7-2.3-1.2l.6-.4a14.2 14.2 0 0 0 12.4 0l.6.4c-.7.5-1.5.9-2.3 1.2l.6.9a20 20 0 0 0 5.7-2.9c.4-4.1-.6-7.7-2.9-10.7zM8.9 13.5c-1 0-1.7-.9-1.7-1.9s.7-1.9 1.7-1.9 1.7.9 1.7 1.9-.8 1.9-1.7 1.9zm6.2 0c-1 0-1.7-.9-1.7-1.9s.7-1.9 1.7-1.9 1.7.9 1.7 1.9-.8 1.9-1.7 1.9z" /></svg>
+                Discord
+              </span>
+              {session?.user?.hasDiscord ? (
+                <span style={{ color: "#4ee08a", fontSize: 13, fontWeight: 600 }}>✓ Vinculado</span>
+              ) : (
+                <button onClick={() => linkProvider("discord")} disabled={linking}
+                  style={{ padding: "8px 16px", background: "#5865F2", color: "#fff", border: "none", borderRadius: 6, fontFamily: "'Oxanium', sans-serif", fontSize: 13, fontWeight: 600, cursor: linking ? "wait" : "pointer" }}>
+                  Vincular
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
