@@ -278,35 +278,16 @@ export const authOptions = {
         session.user.discordId = discordId;
         session.user.discordUsername = discordUsername;
 
-        // Obtener permisos del usuario
-        try {
-          const sql = getDb();
-          const permissions = await sql`
-            SELECT * FROM user_permissions WHERE discord_id = ${discordId}
-          `;
-          session.user.permissions = permissions[0] || {
-            is_admin: false,
-            can_publish_blog: false,
-            can_publish_videos: false,
-            can_publish_events: false,
-            can_edit_rules: false,
-            can_manage_members: false,
-            can_manage_permissions: false,
-          };
-        } catch (error) {
-          console.error("Error loading permissions:", error);
-          session.user.permissions = { is_admin: false };
-        }
-
         // Resolver el MIEMBRO del clan por cualquiera de sus proveedores
-        // (discord_id, google_sub o email). Define si es "miembro reconocido".
+        // (discord_id, social_discord, google_sub o email). Define si es "miembro reconocido".
+        let member = null;
         try {
           const sql = getDb();
           const email = (session.user.email || token.email || "").toLowerCase();
           const gsub = token.googleSub || "__none__";
           const dUser = discordUsername || session.user.name || "__none__";
-          const [member] = await sql`
-            SELECT id, name, email, email_verified, discord_id, google_sub
+          const rows = await sql`
+            SELECT id, name, email, email_verified, discord_id, google_sub, social_discord
             FROM members
             WHERE discord_id = ${discordId || "__none__"}
                OR social_discord = ${dUser}
@@ -314,6 +295,7 @@ export const authOptions = {
                OR LOWER(email) = ${email || "__none__"}
             LIMIT 1
           `;
+          member = rows[0] || null;
           if (member) {
             session.user.memberId = member.id;
             session.user.isMember = true;
@@ -324,7 +306,10 @@ export const authOptions = {
             session.user.email = member.email || session.user.email || token.email || null;
             session.user.emailVerified = member.email_verified || false;
             // Si no teníamos discordId pero el miembro lo tiene, úsalo para permisos
-            if (!session.user.discordId && member.discord_id) session.user.discordId = member.discord_id;
+            if (!session.user.discordId && member.discord_id) {
+              session.user.discordId = member.discord_id;
+              discordId = member.discord_id;
+            }
           } else {
             session.user.memberId = null;
             session.user.isMember = false;
@@ -338,6 +323,36 @@ export const authOptions = {
           console.error("Error loading member/verification status:", error);
           session.user.isMember = false;
           session.user.emailVerified = false;
+        }
+
+        // Permisos: se resuelven por el MIEMBRO (discord_id, usuario de Discord o member_id),
+        // para que apliquen igual si entras con Discord o con Google. Antes solo se buscaban
+        // por discord_id, así que un admin que entraba por Google perdía sus permisos.
+        try {
+          const sql = getDb();
+          const permDiscordId = discordId || member?.discord_id || "__none__";
+          const permUser = member?.social_discord || discordUsername || session.user.name || "__none__";
+          const permMemberId = member?.id || -1;
+          const perms = await sql`
+            SELECT * FROM user_permissions
+            WHERE discord_id = ${permDiscordId}
+               OR discord_username = ${permUser}
+               OR member_id = ${permMemberId}
+            ORDER BY (discord_id IS NOT NULL) DESC, (member_id IS NOT NULL) DESC
+            LIMIT 1
+          `;
+          session.user.permissions = perms[0] || {
+            is_admin: false,
+            can_publish_blog: false,
+            can_publish_videos: false,
+            can_publish_events: false,
+            can_edit_rules: false,
+            can_manage_members: false,
+            can_manage_permissions: false,
+          };
+        } catch (error) {
+          console.error("Error loading permissions:", error);
+          session.user.permissions = { is_admin: false };
         }
       }
       return session;
