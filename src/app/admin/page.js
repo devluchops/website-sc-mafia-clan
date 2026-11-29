@@ -174,6 +174,17 @@ function Button({ onClick, children, variant = "primary", loading, disabled, sty
   );
 }
 
+// Formatea una fecha DATE (YYYY-MM-DD) sin corrimiento de zona horaria.
+function fmtDateOnly(s) {
+  if (!s) return "";
+  const p = String(s).slice(0, 10).split("-");
+  if (p.length !== 3) return String(s);
+  const meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const d = parseInt(p[2], 10), m = parseInt(p[1], 10);
+  if (isNaN(d) || isNaN(m) || m < 1 || m > 12) return String(s);
+  return `${d} de ${meses[m - 1]} de ${p[0]}`;
+}
+
 function Modal({ isOpen, onClose, title, children, zIndex = 1000 }) {
   if (!isOpen) return null;
 
@@ -3673,7 +3684,7 @@ export default function AdminDashboard() {
                                     border: `1px solid ${darkGold}`
                                   }}>
                                     <p style={{ color: textMuted, fontSize: 10, marginBottom: 4, textTransform: "uppercase", letterSpacing: 0.5 }}>🎂 Fecha de Nacimiento</p>
-                                    <p style={{ color: textLight, fontSize: 12, fontWeight: 500 }}>{new Date(member.birth_date).toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Lima' })}</p>
+                                    <p style={{ color: textLight, fontSize: 12, fontWeight: 500 }}>{fmtDateOnly(member.birth_date)}</p>
                                   </div>
                                 )}
                                 {member.join_date && (
@@ -3684,7 +3695,7 @@ export default function AdminDashboard() {
                                     border: `1px solid ${darkGold}`
                                   }}>
                                     <p style={{ color: textMuted, fontSize: 10, marginBottom: 4, textTransform: "uppercase", letterSpacing: 0.5 }}>⭐ Ingreso al Clan</p>
-                                    <p style={{ color: gold, fontSize: 12, fontWeight: 500 }}>{new Date(member.join_date).toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Lima' })}</p>
+                                    <p style={{ color: gold, fontSize: 12, fontWeight: 500 }}>{fmtDateOnly(member.join_date)}</p>
                                   </div>
                                 )}
                               </div>
