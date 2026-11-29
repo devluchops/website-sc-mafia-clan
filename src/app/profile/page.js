@@ -13,6 +13,34 @@ const textMuted = "#8690a6";
 const textLight = "#eef1f8";
 const bg = "#090a0f";
 
+// Países para el teléfono (bandera + código). Enfocado en Latam + algunos globales.
+const COUNTRIES = [
+  { f: "🇵🇪", d: "+51", n: "Perú" },
+  { f: "🇦🇷", d: "+54", n: "Argentina" },
+  { f: "🇨🇱", d: "+56", n: "Chile" },
+  { f: "🇨🇴", d: "+57", n: "Colombia" },
+  { f: "🇲🇽", d: "+52", n: "México" },
+  { f: "🇧🇴", d: "+591", n: "Bolivia" },
+  { f: "🇪🇨", d: "+593", n: "Ecuador" },
+  { f: "🇻🇪", d: "+58", n: "Venezuela" },
+  { f: "🇵🇾", d: "+595", n: "Paraguay" },
+  { f: "🇺🇾", d: "+598", n: "Uruguay" },
+  { f: "🇧🇷", d: "+55", n: "Brasil" },
+  { f: "🇪🇸", d: "+34", n: "España" },
+  { f: "🇺🇸", d: "+1", n: "EE.UU." },
+];
+
+// Separa un teléfono guardado en { dial, local }
+function splitPhone(phone) {
+  const p = (phone || "").trim();
+  if (!p) return { dial: "+51", local: "" };
+  const byLen = [...COUNTRIES].sort((a, b) => b.d.length - a.d.length);
+  for (const c of byLen) {
+    if (p.startsWith(c.d)) return { dial: c.d, local: p.slice(c.d.length).replace(/^[\s-]+/, "") };
+  }
+  return { dial: "+51", local: p.replace(/^\+/, "") };
+}
+
 export default function ProfilePage() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -45,6 +73,7 @@ export default function ProfilePage() {
     avatar: "",
     phone: "",
     birth_date: "",
+    main_race: "",
     social_facebook: "",
     social_discord: "",
     social_tiktok: "",
@@ -73,6 +102,7 @@ export default function ProfilePage() {
           avatar: data.member.avatar || "",
           phone: data.member.phone || "",
           birth_date: data.member.birth_date ? String(data.member.birth_date).slice(0, 10) : "",
+          main_race: data.member.main_race || data.member.race || "",
           social_facebook: data.member.social_facebook || "",
           social_discord: data.member.social_discord || "",
           social_tiktok: data.member.social_tiktok || "",
@@ -94,6 +124,18 @@ export default function ProfilePage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    // Datos obligatorios
+    const faltan = [];
+    if (!formData.birth_date) faltan.push("fecha de cumpleaños");
+    if (!formData.main_race) faltan.push("raza principal");
+    if (!formData.phone || !formData.phone.trim()) faltan.push("teléfono/WhatsApp");
+    if (faltan.length) {
+      setMessage("❌ Completa tus datos obligatorios: " + faltan.join(", ") + ".");
+      try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (_e) {}
+      return;
+    }
+
     setSaving(true);
     setMessage("");
 
@@ -211,6 +253,27 @@ export default function ProfilePage() {
 
       {/* Main Content */}
       <main style={{ maxWidth: 1000, margin: "0 auto", padding: "28px 16px" }}>
+        {(!formData.birth_date || !formData.main_race || !formData.phone) && (
+          <div style={{
+            padding: 16,
+            background: "rgba(255,194,78,0.08)",
+            border: `1px solid ${gold}`,
+            borderRadius: 8,
+            marginBottom: 20,
+            color: textLight,
+            fontSize: 14,
+            lineHeight: 1.6,
+          }}>
+            <strong style={{ color: gold }}>Completa tu perfil</strong> — faltan datos obligatorios:
+            {" "}
+            {[
+              !formData.birth_date && "fecha de cumpleaños",
+              !formData.main_race && "raza principal",
+              !formData.phone && "teléfono/WhatsApp",
+            ].filter(Boolean).join(", ")}.
+            Llénalos y dale <strong>Guardar</strong>.
+          </div>
+        )}
         {message && (
           <div style={{
             padding: 16,
@@ -487,23 +550,44 @@ export default function ProfilePage() {
               letterSpacing: 1,
               textTransform: "uppercase",
             }}>
-              📱 Teléfono/WhatsApp
+              📱 Teléfono/WhatsApp *
             </label>
-            <input
-              type="tel"
-              value={formData.phone}
-              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              placeholder="+51 999 999 999"
-              style={{
-                width: "100%",
+            {(() => {
+              const { dial, local } = splitPhone(formData.phone);
+              const fieldStyle = {
                 padding: 12,
                 background: bg,
                 border: `1px solid ${darkGold}`,
                 borderRadius: 6,
                 color: textLight,
                 fontSize: 14,
-              }}
-            />
+                fontFamily: "inherit",
+                height: 46,
+                boxSizing: "border-box",
+              };
+              return (
+                <div style={{ display: "flex", gap: 8 }}>
+                  <select
+                    value={dial}
+                    onChange={(e) => setFormData({ ...formData, phone: `${e.target.value} ${local}`.trim() })}
+                    style={{ ...fieldStyle, flex: "0 0 110px", appearance: "auto" }}
+                    aria-label="País"
+                  >
+                    {COUNTRIES.map((c) => (
+                      <option key={c.d} value={c.d}>{c.f} {c.d}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    value={local}
+                    onChange={(e) => setFormData({ ...formData, phone: `${dial} ${e.target.value.replace(/[^\d\s-]/g, "")}`.trim() })}
+                    placeholder="987 654 321"
+                    style={{ ...fieldStyle, flex: 1, minWidth: 0 }}
+                  />
+                </div>
+              );
+            })()}
           </div>
 
           <div style={{ marginBottom: 20 }}>
@@ -515,7 +599,7 @@ export default function ProfilePage() {
               letterSpacing: 1,
               textTransform: "uppercase",
             }}>
-              🎂 Fecha de cumpleaños
+              🎂 Fecha de cumpleaños *
             </label>
             <input
               type="date"
@@ -529,11 +613,48 @@ export default function ProfilePage() {
                 borderRadius: 6,
                 color: textLight,
                 fontSize: 14,
+                fontFamily: "inherit",
+                height: 46,
+                boxSizing: "border-box",
+                textAlign: "left",
+                WebkitAppearance: "none",
+                appearance: "none",
               }}
             />
             <p style={{ fontSize: 11, color: textMuted, marginTop: 6, marginBottom: 0 }}>
               El clan te saludará automáticamente el día de tu cumple.
             </p>
+          </div>
+
+          <div style={{ marginBottom: 20 }}>
+            <label style={{
+              display: "block",
+              fontSize: 13,
+              color: textMuted,
+              marginBottom: 8,
+              letterSpacing: 1,
+              textTransform: "uppercase",
+            }}>
+              Raza principal *
+            </label>
+            <select
+              value={formData.main_race}
+              onChange={(e) => setFormData({ ...formData, main_race: e.target.value })}
+              style={{
+                width: "100%",
+                padding: 12,
+                background: bg,
+                border: `1px solid ${darkGold}`,
+                borderRadius: 6,
+                color: textLight,
+                fontSize: 14,
+              }}
+            >
+              <option value="">Elige tu raza…</option>
+              <option value="Protoss">Protoss</option>
+              <option value="Terran">Terran</option>
+              <option value="Zerg">Zerg</option>
+            </select>
           </div>
 
           <h4 style={{

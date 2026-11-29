@@ -93,6 +93,7 @@ export async function PUT(request) {
       social_twitter,
       social_youtube,
       birth_date,
+      main_race,
     } = await request.json();
 
     // Update only allowed fields
@@ -103,6 +104,8 @@ export async function PUT(request) {
         avatar = ${avatar || null},
         phone = ${phone || null},
         birth_date = ${birth_date || null},
+        main_race = COALESCE(${main_race || null}, main_race),
+        race = COALESCE(${main_race || null}, race),
         social_facebook = ${social_facebook || null},
         social_discord = ${social_discord || null},
         social_tiktok = ${social_tiktok || null},
