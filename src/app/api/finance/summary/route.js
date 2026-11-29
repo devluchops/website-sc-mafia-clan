@@ -5,11 +5,13 @@ import { getDb } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-// Resumen de finanzas SOLO para miembros logueados (no el detalle completo).
+// Resumen de finanzas SOLO para socios y admins.
 export async function GET() {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.discordId) {
-    return NextResponse.json({ error: "Solo para miembros" }, { status: 401 });
+  const u = session?.user;
+  const canView = (Array.isArray(u?.roles) && u.roles.includes("socio")) || u?.permissions?.is_admin;
+  if (!canView) {
+    return NextResponse.json({ error: "Solo socios y administradores" }, { status: 403 });
   }
   try {
     const sql = getDb();

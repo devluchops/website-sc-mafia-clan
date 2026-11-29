@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { getDb } from "@/lib/db";
 import { logSession } from "@/lib/audit";
 import { ensureLinkColumns, linkProviderByToken } from "@/lib/memberLink";
+import { getMemberRoleKeys } from "@/lib/roles";
 
 export const LINK_COOKIE = "mafia_link_token";
 
@@ -303,10 +304,12 @@ export const authOptions = {
           const sql = getDb();
           const email = (session.user.email || token.email || "").toLowerCase();
           const gsub = token.googleSub || "__none__";
+          const dUser = discordUsername || session.user.name || "__none__";
           const [member] = await sql`
             SELECT id, name, email, email_verified, discord_id, google_sub
             FROM members
             WHERE discord_id = ${discordId || "__none__"}
+               OR social_discord = ${dUser}
                OR google_sub = ${gsub}
                OR LOWER(email) = ${email || "__none__"}
             LIMIT 1
@@ -315,6 +318,7 @@ export const authOptions = {
             session.user.memberId = member.id;
             session.user.isMember = true;
             session.user.memberName = member.name;
+            session.user.roles = await getMemberRoleKeys(member.id);
             session.user.email = member.email || session.user.email || token.email || null;
             session.user.emailVerified = member.email_verified || false;
             // Si no teníamos discordId pero el miembro lo tiene, úsalo para permisos
@@ -322,6 +326,7 @@ export const authOptions = {
           } else {
             session.user.memberId = null;
             session.user.isMember = false;
+            session.user.roles = [];
             session.user.email = session.user.email || token.email || null;
             session.user.emailVerified = token.emailVerified || false;
           }
