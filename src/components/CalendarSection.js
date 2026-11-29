@@ -16,6 +16,7 @@ export const EVENT_TYPES = {
   reunion:   { label: "Reunión",   color: "var(--live)" },
   anuncio:   { label: "Anuncio",   color: "#ff8a5c" },
   evento:    { label: "Evento",    color: "var(--gold)" },
+  cumple:    { label: "Cumpleaños", color: "#ff6fb5" },
 };
 
 function typeMeta(t) {
@@ -42,7 +43,7 @@ function eventDateObj(ev) {
 const sameDay = (a, b) =>
   a && b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-export default function CalendarSection({ events = [] }) {
+export default function CalendarSection({ events = [], members = [] }) {
   const today = useMemo(() => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
@@ -69,14 +70,37 @@ export default function CalendarSection({ events = [] }) {
     [dated, year, month]
   );
 
+  // Cumpleaños del mes visible (se calculan de los miembros, no se guardan como eventos)
+  const bdayEvents = useMemo(() => {
+    return (members || [])
+      .filter((m) => m.birth_date)
+      .map((m) => {
+        const bd = new Date(String(m.birth_date).slice(0, 10) + "T00:00:00");
+        if (isNaN(bd.getTime()) || bd.getMonth() !== month) return null;
+        return {
+          id: `bday-${m.id}`,
+          title: `🎂 ${m.name}`,
+          event_type: "cumple",
+          _date: new Date(year, month, bd.getDate()),
+          _bday: true,
+        };
+      })
+      .filter(Boolean);
+  }, [members, year, month]);
+
+  const allMonthEvents = useMemo(
+    () => [...monthEvents, ...bdayEvents].sort((a, b) => a._date - b._date),
+    [monthEvents, bdayEvents]
+  );
+
   const eventsByDay = useMemo(() => {
     const map = {};
-    for (const e of monthEvents) {
+    for (const e of allMonthEvents) {
       const k = e._date.getDate();
       (map[k] = map[k] || []).push(e);
     }
     return map;
-  }, [monthEvents]);
+  }, [allMonthEvents]);
 
   // construir celdas (semana empieza lunes)
   const firstDow = (new Date(year, month, 1).getDay() + 6) % 7;
@@ -91,8 +115,8 @@ export default function CalendarSection({ events = [] }) {
 
   // lista lateral: día seleccionado o todo el mes
   const listEvents = selected
-    ? monthEvents.filter((e) => e._date.getDate() === selected)
-    : monthEvents;
+    ? allMonthEvents.filter((e) => e._date.getDate() === selected)
+    : allMonthEvents;
 
   return (
     <div>
@@ -178,7 +202,7 @@ export default function CalendarSection({ events = [] }) {
             <p className="cal-subtitle">
               {selected
                 ? `${listEvents.length} evento${listEvents.length === 1 ? "" : "s"}`
-                : `${monthEvents.length} evento${monthEvents.length === 1 ? "" : "s"} en ${MONTHS_FULL[month]}`}
+                : `${allMonthEvents.length} evento${allMonthEvents.length === 1 ? "" : "s"} en ${MONTHS_FULL[month]}`}
               {selected && (
                 <>
                   {" · "}
@@ -206,7 +230,7 @@ export default function CalendarSection({ events = [] }) {
                       key={e.id}
                       className="cal-item"
                       style={{ cursor: "pointer" }}
-                      onClick={() => { window.location.href = `/event/${e.id}`; }}
+                      onClick={() => { window.location.href = e._bday ? "/#roster" : `/event/${e.id}`; }}
                     >
                       <span style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: 4, background: meta.color }} />
                       <div className="cal-when" style={{ color: meta.color }}>

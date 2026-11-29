@@ -92,6 +92,7 @@ export async function PUT(request) {
       social_instagram,
       social_twitter,
       social_youtube,
+      birth_date,
     } = await request.json();
 
     // Update only allowed fields
@@ -101,6 +102,7 @@ export async function PUT(request) {
         about_me = ${about_me || null},
         avatar = ${avatar || null},
         phone = ${phone || null},
+        birth_date = ${birth_date || null},
         social_facebook = ${social_facebook || null},
         social_discord = ${social_discord || null},
         social_tiktok = ${social_tiktok || null},
