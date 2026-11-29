@@ -19,6 +19,16 @@ sin que el dueño lo pida. "Usuarios y Permisos" quedó como vista de resumen.
   `can_manage_members`, `can_manage_permissions`, `can_manage_build_orders`.
 - Un miembro normal no necesita ni roles ni permisos (igual comenta, vota, RSVP, edita su perfil).
 
+### TODA acción de usuario se ancla al MIEMBRO (no a discord_id) — decisión del dueño, 2026-11-29
+Como el login puede ser Google **o** Discord, nada que identifique al usuario puede depender de `discord_id`
+(un miembro solo-Google no tiene). Usar siempre `session.user.memberId`. Ya migrado:
+- **Encuestas** (`poll_votes.member_id`, unique `(poll_id, member_id)`), **RSVP** (`event_rsvps.member_id`),
+  **perfil** (`/api/profile` resuelve por `memberId`), **comentarios** (`blog_comments.member_id`),
+  **suscripciones push** (`push_subscriptions.member_id`, para segmentar por raza/rango).
+- Patrón de migración: `ADD COLUMN IF NOT EXISTS member_id` + backfill desde `discord_id` + índice único nuevo;
+  se conserva `discord_id` (nullable) por compatibilidad/historial. Votar/RSVP exigen `memberId` (403 si no es miembro).
+- **Al agregar una feature nueva con acción de usuario, anclarla a `member_id` desde el inicio.** No usar `discord_id`.
+
 ### Permisos keyed por member (clave)
 - Los permisos se **anclan por `member_id`** con upsert **convergente** (`/api/admin/members/permissions`):
   encuentra la fila existente por member_id / discord_id / discord_username y la actualiza + ancla al member_id.

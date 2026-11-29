@@ -10,12 +10,13 @@ export async function POST(request) {
     const topics = body.topics;
     const userAgent = request.headers.get("user-agent") || null;
 
-    // Si el usuario está logueado, vinculamos su discord_id para poder
-    // enviar notificaciones segmentadas por raza/rango.
+    // Si el usuario está logueado, vinculamos su member_id (y discord_id legacy)
+    // para poder enviar notificaciones segmentadas por raza/rango.
     const session = await getServerSession(authOptions);
     const discordId = session?.user?.discordId || null;
+    const memberId = session?.user?.memberId || null;
 
-    await saveSubscription(subscription, userAgent, topics, discordId);
+    await saveSubscription(subscription, userAgent, topics, discordId, memberId);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json({ ok: false, error: error.message }, { status: 400 });

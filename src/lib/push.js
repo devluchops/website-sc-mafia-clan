@@ -31,11 +31,20 @@ export async function ensurePushTable(sql) {
   `;
   // topics = CSV de temas elegidos; NULL/'' = recibe todo
   await sql`ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS topics TEXT`;
-  // discord_id del miembro logueado al suscribirse (para enviar por raza/rango)
+  // discord_id del miembro logueado al suscribirse (legacy, para enviar por raza/rango)
   await sql`ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS discord_id TEXT`;
+  // member_id del miembro logueado al suscribirse (clave para segmentar por raza/rango)
+  await sql`ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS member_id INTEGER`;
+  // Rellenar member_id de suscripciones viejas a partir del discord_id
+  await sql`
+    UPDATE push_subscriptions ps
+    SET member_id = m.id
+    FROM members m
+    WHERE ps.member_id IS NULL AND ps.discord_id IS NOT NULL AND ps.discord_id = m.discord_id
+  `;
 }
 
-export async function saveSubscription(subscription, userAgent, topics, discordId) {
+export async function saveSubscription(subscription, userAgent, topics, discordId, memberId) {
   const sql = getDb();
   await ensurePushTable(sql);
   const { endpoint } = subscription;
@@ -46,13 +55,15 @@ export async function saveSubscription(subscription, userAgent, topics, discordI
   }
   const topicsCsv = Array.isArray(topics) && topics.length ? topics.join(",") : null;
   const did = discordId || null;
+  const mid = memberId || null;
   await sql`
-    INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_agent, topics, discord_id)
-    VALUES (${endpoint}, ${p256dh}, ${auth}, ${userAgent || null}, ${topicsCsv}, ${did})
+    INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_agent, topics, discord_id, member_id)
+    VALUES (${endpoint}, ${p256dh}, ${auth}, ${userAgent || null}, ${topicsCsv}, ${did}, ${mid})
     ON CONFLICT (endpoint)
     DO UPDATE SET p256dh = ${p256dh}, auth = ${auth}, user_agent = ${userAgent || null},
                  topics = ${topicsCsv},
-                 discord_id = COALESCE(${did}, push_subscriptions.discord_id)
+                 discord_id = COALESCE(${did}, push_subscriptions.discord_id),
+                 member_id = COALESCE(${mid}, push_subscriptions.member_id)
   `;
 }
 
@@ -136,12 +147,12 @@ export async function sendPushToAll(payload, meta = {}) {
   if (audience && audience.type && audience.type !== "all" && audience.value) {
     let allowed = [];
     if (audience.type === "race") {
-      allowed = await sql`SELECT discord_id FROM members WHERE discord_id IS NOT NULL AND LOWER(main_race) = ${String(audience.value).toLowerCase()}`;
+      allowed = await sql`SELECT id FROM members WHERE LOWER(main_race) = ${String(audience.value).toLowerCase()}`;
     } else if (audience.type === "rank") {
-      allowed = await sql`SELECT discord_id FROM members WHERE discord_id IS NOT NULL AND LOWER(rank) = ${String(audience.value).toLowerCase()}`;
+      allowed = await sql`SELECT id FROM members WHERE LOWER(rank) = ${String(audience.value).toLowerCase()}`;
     }
-    const ids = new Set(allowed.map((r) => String(r.discord_id)));
-    targets = targets.filter((s) => s.discord_id && ids.has(String(s.discord_id)));
+    const ids = new Set(allowed.map((r) => Number(r.id)));
+    targets = targets.filter((s) => s.member_id && ids.has(Number(s.member_id)));
   }
 
   const body = JSON.stringify(payload);
