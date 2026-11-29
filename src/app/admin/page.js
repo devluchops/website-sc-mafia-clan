@@ -1775,7 +1775,7 @@ export default function AdminDashboard() {
       });
       const data = await res.json();
       if (res.ok) {
-        const invite = `Hola ${member?.name || ""}, te damos acceso a la web del Clan MAFIA.\n\nEntra con este link y vincula tu cuenta (Google o Discord):\n${data.url}\n\nAl entrar, completa tu perfil (cumpleaños, raza y WhatsApp). ¡Bienvenido al clan!`;
+        const invite = `Hola ${member?.name || ""}, te damos acceso a la web del Clan MAFIA.\n\nEntra, vincula tu cuenta (Google o Discord) y completa tu perfil (cumpleaños, raza y WhatsApp). ¡Bienvenido al clan!\n\nTu link de acceso:\n${data.url}`;
         try { await navigator.clipboard.writeText(invite); } catch (_e) {}
         setDiscordUserModal({ ...discordUserModal, generatedLink: data.url, generatedInvite: invite, generatedFor: member?.name || "" });
         showMessage(`✅ Invitación generada y copiada${member ? " para " + member.name : ""}`);
@@ -2957,7 +2957,7 @@ export default function AdminDashboard() {
                               });
                               const data = await res.json();
                               if (res.ok) {
-                                const invite = `Hola ${member.name}, te damos acceso a la web del Clan MAFIA.\n\nEntra con este link y vincula tu cuenta (Google o Discord):\n${data.url}\n\nAl entrar, completa tu perfil (cumpleaños, raza y WhatsApp). ¡Bienvenido al clan!`;
+                                const invite = `Hola ${member.name}, te damos acceso a la web del Clan MAFIA.\n\nEntra, vincula tu cuenta (Google o Discord) y completa tu perfil (cumpleaños, raza y WhatsApp). ¡Bienvenido al clan!\n\nTu link de acceso:\n${data.url}`;
                                 try { await navigator.clipboard.writeText(invite); } catch (_e) {}
                                 prompt(`Mensaje de invitación de ${member.name} (copiado). Pégalo en WhatsApp/Discord:`, invite);
                               } else {
