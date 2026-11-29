@@ -51,6 +51,13 @@ function readLinkToken() {
 
 export const authOptions = {
   providers,
+  // Sesión larga para que los miembros no se deslogueen seguido (sobre todo en el celular).
+  // JWT de 90 días, renovado en cada visita (updateAge: 1 día).
+  session: {
+    strategy: "jwt",
+    maxAge: 90 * 24 * 60 * 60, // 90 días
+    updateAge: 24 * 60 * 60,   // renueva el token una vez al día de actividad
+  },
   callbacks: {
     async signIn({ user, account, profile }) {
       try {
