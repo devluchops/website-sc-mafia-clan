@@ -1,7 +1,7 @@
 "use client";
 
 import { useSession, signOut } from "next-auth/react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
@@ -895,6 +895,38 @@ export default function AdminDashboard() {
   };
 
   // ============================================================
+  // DIÁLOGO DE CONFIRMACIÓN CON ESTILO (reemplaza window.confirm)
+  // ============================================================
+  // confirmModal = { title, message, buttons: [{ label, value, variant }] } | null
+  const [confirmModal, setConfirmModal] = useState(null);
+  const confirmResolverRef = useRef(null);
+
+  const openConfirm = (opts) =>
+    new Promise((resolve) => {
+      confirmResolverRef.current = resolve;
+      setConfirmModal(opts);
+    });
+
+  const closeConfirm = (value) => {
+    const resolver = confirmResolverRef.current;
+    confirmResolverRef.current = null;
+    setConfirmModal(null);
+    if (resolver) resolver(value);
+  };
+
+  // Confirmación simple sí/no con estilo. Devuelve true/false.
+  const askConfirm = ({ title = "Confirmar", message = "", confirmLabel = "Confirmar", cancelLabel = "Cancelar", danger = false } = {}) =>
+    openConfirm({
+      title,
+      message,
+      onClose: false,
+      buttons: [
+        { label: confirmLabel, value: true, variant: danger ? "danger" : "primary" },
+        { label: cancelLabel, value: false, variant: "secondary" },
+      ],
+    });
+
+  // ============================================================
   // CLAN INFO HANDLERS
   // ============================================================
 
@@ -1050,10 +1082,19 @@ export default function AdminDashboard() {
   const handleDeleteMember = async (id) => {
     const target = members.find((m) => m.id === id);
     const nombre = target?.name || "este miembro";
-    if (!confirm(`¿Estás seguro de eliminar a ${nombre}?`)) return;
-
-    // Opción de avisar al clan de la baja (opt-in)
-    const notify = confirm(`¿Enviar una notificación al clan avisando que ${nombre} dejó el clan?\n\nAceptar = sí avisar · Cancelar = eliminar sin avisar`);
+    // Un solo diálogo con estilo: eliminar avisando, eliminar sin avisar, o cancelar.
+    const choice = await openConfirm({
+      title: `Eliminar a ${nombre}`,
+      message: `Esta acción elimina a ${nombre} del clan (y sus permisos). ¿Quieres avisar al clan de la baja?`,
+      onClose: "cancel",
+      buttons: [
+        { label: "Eliminar y avisar", value: "notify", variant: "danger" },
+        { label: "Eliminar sin avisar", value: "silent", variant: "primary" },
+        { label: "Cancelar", value: "cancel", variant: "secondary" },
+      ],
+    });
+    if (choice === "cancel") return;
+    const notify = choice === "notify";
 
     setLoading(true);
     try {
@@ -1150,7 +1191,7 @@ export default function AdminDashboard() {
   };
 
   const handleDeletePost = async (id) => {
-    if (!confirm("¿Estás seguro de eliminar este post?")) return;
+    if (!(await askConfirm({ title: "Eliminar post", message: "¿Seguro que quieres eliminar este post?", confirmLabel: "Eliminar", danger: true }))) return;
 
     setLoading(true);
     try {
@@ -1197,7 +1238,7 @@ export default function AdminDashboard() {
   };
 
   const handleDeleteVideo = async (id) => {
-    if (!confirm("¿Estás seguro de eliminar este video?")) return;
+    if (!(await askConfirm({ title: "Eliminar video", message: "¿Seguro que quieres eliminar este video?", confirmLabel: "Eliminar", danger: true }))) return;
 
     setLoading(true);
     try {
@@ -1265,7 +1306,7 @@ export default function AdminDashboard() {
   const handleCreatePoll = async () => {
     const opts = pollForm.options.map((o) => o.trim()).filter(Boolean);
     if (!pollForm.question.trim() || opts.length < 2) {
-      alert("Escribe la pregunta y al menos 2 opciones.");
+      showMessage("❌ Escribe la pregunta y al menos 2 opciones.");
       return;
     }
     setPollSaving(true);
@@ -1280,14 +1321,14 @@ export default function AdminDashboard() {
         loadPolls();
       } else {
         const d = await res.json();
-        alert(d.error || "No se pudo crear la encuesta.");
+        showMessage("❌ " + (d.error || "No se pudo crear la encuesta."));
       }
-    } catch (e) { alert(e.message); }
+    } catch (e) { showMessage("❌ " + e.message); }
     setPollSaving(false);
   };
 
   const handleClosePoll = async (pollId) => {
-    if (!confirm("¿Cerrar esta votación? Ya no se podrá votar.")) return;
+    if (!(await askConfirm({ title: "Cerrar votación", message: "¿Cerrar esta votación? Ya no se podrá votar.", confirmLabel: "Cerrar votación", danger: true }))) return;
     try {
       const res = await fetch("/api/admin/polls", {
         method: "POST",
@@ -1360,7 +1401,7 @@ export default function AdminDashboard() {
   };
 
   const deleteFinance = async (id) => {
-    if (!confirm("¿Eliminar este movimiento?")) return;
+    if (!(await askConfirm({ title: "Eliminar movimiento", message: "¿Eliminar este movimiento de finanzas?", confirmLabel: "Eliminar", danger: true }))) return;
     try {
       await fetch("/api/admin/finance", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
       loadFinance(finYear);
@@ -1397,7 +1438,7 @@ export default function AdminDashboard() {
   };
 
   const handleDeleteEvent = async (id) => {
-    if (!confirm("¿Estás seguro de eliminar este evento?")) return;
+    if (!(await askConfirm({ title: "Eliminar evento", message: "¿Seguro que quieres eliminar este evento?", confirmLabel: "Eliminar", danger: true }))) return;
 
     setLoading(true);
     try {
@@ -1444,7 +1485,7 @@ export default function AdminDashboard() {
   };
 
   const handleDeleteRule = async (id) => {
-    if (!confirm("¿Estás seguro de eliminar esta regla?")) return;
+    if (!(await askConfirm({ title: "Eliminar regla", message: "¿Seguro que quieres eliminar esta regla?", confirmLabel: "Eliminar", danger: true }))) return;
 
     setLoading(true);
     try {
@@ -1467,7 +1508,7 @@ export default function AdminDashboard() {
 
   const handleToggleSubscriber = async (subscriber) => {
     const action = subscriber.is_active ? "desactivar" : "activar";
-    if (!confirm(`¿Estás seguro de ${action} este suscriptor?`)) return;
+    if (!(await askConfirm({ title: "Suscriptor", message: `¿Seguro que quieres ${action} este suscriptor?`, confirmLabel: "Confirmar" }))) return;
 
     setLoading(true);
     try {
@@ -1513,7 +1554,7 @@ export default function AdminDashboard() {
   };
 
   const handleDeleteBuildOrder = async (id) => {
-    if (!confirm("¿Estás seguro de eliminar este Build Order?")) return;
+    if (!(await askConfirm({ title: "Eliminar Build Order", message: "¿Seguro que quieres eliminar este Build Order?", confirmLabel: "Eliminar", danger: true }))) return;
 
     setLoading(true);
     try {
@@ -1567,7 +1608,7 @@ export default function AdminDashboard() {
   };
 
   const handleDeleteTournament = async (tournamentId) => {
-    if (!confirm("¿Estás seguro de eliminar este torneo de Challonge?")) return;
+    if (!(await askConfirm({ title: "Eliminar torneo", message: "¿Seguro que quieres eliminar este torneo de Challonge?", confirmLabel: "Eliminar", danger: true }))) return;
 
     setLoading(true);
     try {
@@ -1592,7 +1633,7 @@ export default function AdminDashboard() {
   };
 
   const handleStartTournament = async (tournamentId) => {
-    if (!confirm("¿Iniciar este torneo? No podrás agregar más participantes después.")) return;
+    if (!(await askConfirm({ title: "Iniciar torneo", message: "¿Iniciar este torneo? No podrás agregar más participantes después.", confirmLabel: "Iniciar" }))) return;
 
     setLoading(true);
     try {
@@ -1675,7 +1716,7 @@ export default function AdminDashboard() {
   };
 
   const handleDeleteParticipant = async (tournamentId, participantId, participantName) => {
-    if (!confirm(`¿Eliminar a ${participantName} del torneo?`)) {
+    if (!(await askConfirm({ title: "Eliminar participante", message: `¿Eliminar a ${participantName} del torneo?`, confirmLabel: "Eliminar", danger: true }))) {
       return;
     }
 
@@ -1818,7 +1859,7 @@ export default function AdminDashboard() {
   };
 
   const handleDeleteUser = async (user) => {
-    if (!confirm(`¿Estás seguro de eliminar a ${user.discord_username}? Se eliminarán sus permisos y acceso.`)) return;
+    if (!(await askConfirm({ title: "Eliminar usuario", message: `¿Eliminar a ${user.discord_username}? Se eliminarán sus permisos y acceso.`, confirmLabel: "Eliminar", danger: true }))) return;
 
     setLoading(true);
     try {
@@ -2773,7 +2814,7 @@ export default function AdminDashboard() {
                         document.body.removeChild(a);
                       } catch (error) {
                         console.error('Error:', error);
-                        alert('Error al exportar miembros');
+                        showMessage('❌ Error al exportar miembros');
                       }
                     }}
                   >
@@ -2938,7 +2979,7 @@ export default function AdminDashboard() {
                             variant="secondary"
                             style={{ padding: "6px 12px", fontSize: 10, whiteSpace: "nowrap" }}
                             onClick={async () => {
-                              if (confirm(`¿Reenviar invitación a ${member.email}?`)) {
+                              if (await askConfirm({ title: "Reenviar invitación", message: `¿Reenviar invitación a ${member.email}?`, confirmLabel: "Reenviar" })) {
                                 try {
                                   const res = await fetch("/api/admin/resend-invite", {
                                     method: "POST",
@@ -2947,13 +2988,13 @@ export default function AdminDashboard() {
                                   });
                                   const data = await res.json();
                                   if (res.ok) {
-                                    alert(data.message);
+                                    showMessage("✅ " + data.message);
                                     loadData();
                                   } else {
-                                    alert("Error: " + data.error);
+                                    showMessage("❌ Error: " + data.error);
                                   }
                                 } catch (err) {
-                                  alert("Error al reenviar invitación");
+                                  showMessage("❌ Error al reenviar invitación");
                                 }
                               }
                             }}
@@ -2978,13 +3019,13 @@ export default function AdminDashboard() {
                                   await navigator.clipboard.writeText(invite);
                                   showMessage(`✅ Invitación de ${member.name} copiada. Pégala en WhatsApp/Discord.`);
                                 } catch (_e) {
-                                  prompt(`Copia la invitación de ${member.name}:`, invite);
+                                  await openConfirm({ title: `Invitación de ${member.name}`, message: `Copia este mensaje y pégalo en WhatsApp/Discord:\n\n${invite}`, onClose: null, buttons: [{ label: "Cerrar", value: null, variant: "secondary" }] });
                                 }
                               } else {
-                                alert("Error: " + (data.error || "no se pudo generar"));
+                                showMessage("❌ Error: " + (data.error || "no se pudo generar"));
                               }
                             } catch (err) {
-                              alert("Error al generar el link");
+                              showMessage("❌ Error al generar el link");
                             }
                           }}
                         >
@@ -5867,6 +5908,27 @@ export default function AdminDashboard() {
           <Button variant="secondary" onClick={() => setDiscordUserModal({ isOpen: false, selectedMemberId: null, generatedLink: null, generatedInvite: null })} style={{ flex: 1 }}>
             Cerrar
           </Button>
+        </div>
+      </Modal>
+
+      {/* Diálogo de confirmación con estilo (reemplaza window.confirm) */}
+      <Modal
+        isOpen={!!confirmModal}
+        onClose={() => closeConfirm(confirmModal?.onClose ?? null)}
+        title={confirmModal?.title || "Confirmar"}
+        zIndex={3000}
+      >
+        {confirmModal?.message && (
+          <p style={{ fontSize: 14, color: textLight, lineHeight: 1.6, margin: "4px 0 8px", whiteSpace: "pre-line" }}>
+            {confirmModal.message}
+          </p>
+        )}
+        <div style={{ display: "flex", gap: 10, marginTop: 20, flexWrap: "wrap" }}>
+          {(confirmModal?.buttons || []).map((b, i) => (
+            <Button key={i} variant={b.variant || "primary"} onClick={() => closeConfirm(b.value)} style={{ flex: "1 1 auto", minWidth: 120 }}>
+              {b.label}
+            </Button>
+          ))}
         </div>
       </Modal>
 
