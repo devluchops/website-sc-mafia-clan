@@ -3,6 +3,7 @@ import SessionProvider from "@/components/SessionProvider";
 import PwaRegister from "@/components/PwaRegister";
 import InstallBanner from "@/components/InstallBanner";
 import NotifyBell from "@/components/NotifyBell";
+import RulesGate from "@/components/RulesGate";
 import { IOS_SPLASH_SCREENS, splashMedia, splashSize } from "@/lib/pwa";
 
 // El sitio es dinámico (auth + base de datos); evitamos el prerender estático
@@ -65,7 +66,10 @@ export default function RootLayout({ children }) {
   return (
     <html lang="es">
       <body>
-        <SessionProvider>{children}</SessionProvider>
+        <SessionProvider>
+          {children}
+          <RulesGate />
+        </SessionProvider>
         <PwaRegister />
         <InstallBanner />
         <NotifyBell />

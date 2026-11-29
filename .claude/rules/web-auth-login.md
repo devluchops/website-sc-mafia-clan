@@ -34,6 +34,11 @@ paths: ["src/lib/auth.js", "src/lib/memberLink.js", "src/app/login/**", "src/app
   persisten aunque el miembro esté deslogueado. Cerrar sesión no desuscribe. En iPhone, iOS puede borrar
   el almacenamiento de la PWA si no se abre en mucho tiempo (eso sí puede perder la cookie de sesión).
 
+### Gate de aceptación de reglas (al loguearse)
+- Todo miembro autenticado que aún no aceptó las reglas ve un **popup bloqueante al loguearse**
+  (`RulesGate`, montado dentro de `SessionProvider`). Solo puede **aceptar** (tras scroll hasta el final)
+  o **cerrar sesión**. Se guarda `members.rules_accepted_at`. Detalle completo en `web-members-permissions`.
+
 ### Sesión (callback `session` en auth.js) — resolución por MIEMBRO
 Resuelve el miembro por **cualquiera** de: `discord_id`, `social_discord` (usuario), `google_sub`, o `email`.
 Expone en `session.user`: `memberId`, `isMember`, `roles` (array), `hasDiscord`, `hasGoogle`, `permissions`, `discordId`.
