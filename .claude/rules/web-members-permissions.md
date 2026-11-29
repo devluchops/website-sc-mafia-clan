@@ -50,6 +50,24 @@ Como el login puede ser Google **o** Discord, nada que identifique al usuario pu
 - El formulario de alta pide nombre, **email**, **usuario de Discord**, niveles por raza, rango, avatar —
   para que un miembro nuevo quede completo y pueda loguear.
 
+### Aceptación de reglas (gate al loguearse) — decisión del dueño, 2026-11-29
+Todo miembro autenticado debe **aceptar las reglas del clan una vez**. Es un gate bloqueante que
+aparece **al loguearse** (nuevo o alguien que ya venía usando el sitio sin haber aceptado). Una vez
+aceptado, no vuelve a salir.
+- **Solo aplica a miembros autenticados** (`session.user.isMember && memberId`). Visitante no logueado
+  o no-miembro: no lo ve nunca.
+- Se guarda **solo la fecha** en `members.rules_accepted_at` (idempotente, `ADD COLUMN IF NOT EXISTS`;
+  `COALESCE` para no pisar la primera aceptación). **No cambia el roster ni oculta a nadie** — decisión
+  explícita del dueño para no romper la lista pública.
+- El popup muestra las **reglas actuales** (`clan_rules`, agrupadas por categoría, mismo estilo que la
+  sección pública). El botón "Acepto" se habilita **solo tras hacer scroll hasta el final** + marcar la
+  casilla. La única salida sin aceptar es **cerrar sesión** (botón "Salir" = `signOut`). Sin X, sin
+  cerrar tocando afuera.
+- Piezas: `src/lib/rulesAcceptance.js` (ensure/get/accept), `src/app/api/me/rules-acceptance/route.js`
+  (GET estado + reglas; POST acepta, 401/403 si no es miembro), `src/components/RulesGate.js` (montado
+  **dentro** de `SessionProvider` en `layout.js` porque usa `useSession`; no se renderiza en `/admin`
+  ni `/login`). Ver también `web-auth-login`.
+
 ### Datos útiles
 - Admins actuales: Scarface, Roma, Josech. Socio: Josech (y los que marque el dueño con el chip).
 - "Socio" es un rol **nuevo** (no existía dato previo): hay que marcarlo por miembro.
