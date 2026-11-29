@@ -95,6 +95,10 @@ function VincularContent() {
               Continuar con Discord
             </button>
 
+            <div style={{ marginTop: 18, padding: "10px 14px", background: "rgba(255,194,78,0.06)", border: "1px solid #2a2215", borderRadius: 8, fontSize: 12.5, color: "#8b7b5e", lineHeight: 1.5, textAlign: "left" }}>
+              📱 ¿Tienes la app del clan instalada en tu celular? Vincula tu cuenta aquí una vez; luego <strong style={{ color: "#ffc24e" }}>abre la app e inicia sesión</strong> con Google o Discord para usarla desde ahí.
+            </div>
+
             {info.hasDiscord || info.hasGoogle ? (
               <p style={{ fontSize: 12, color: "#6b5c3e", marginTop: 20 }}>
                 {info.hasGoogle && info.hasDiscord
