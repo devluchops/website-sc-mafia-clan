@@ -2902,6 +2902,30 @@ export default function AdminDashboard() {
                         )}
                         <Button
                           variant="secondary"
+                          style={{ padding: "6px 12px", fontSize: 10, whiteSpace: "nowrap" }}
+                          onClick={async () => {
+                            try {
+                              const res = await fetch("/api/admin/members/link", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ memberId: member.id }),
+                              });
+                              const data = await res.json();
+                              if (res.ok) {
+                                try { await navigator.clipboard.writeText(data.url); } catch (_e) {}
+                                prompt(`Link de acceso de ${member.name} (copiado). Envíaselo por WhatsApp/Discord:`, data.url);
+                              } else {
+                                alert("Error: " + (data.error || "no se pudo generar"));
+                              }
+                            } catch (err) {
+                              alert("Error al generar el link");
+                            }
+                          }}
+                        >
+                          🔗 Link acceso
+                        </Button>
+                        <Button
+                          variant="secondary"
                           style={{ padding: "6px 12px", fontSize: 10 }}
                           onClick={() => {
                             if (expandedMember === member.id) {

@@ -1,7 +1,11 @@
 import DiscordProvider from "next-auth/providers/discord";
 import GoogleProvider from "next-auth/providers/google";
+import { cookies } from "next/headers";
 import { getDb } from "@/lib/db";
 import { logSession } from "@/lib/audit";
+import { ensureLinkColumns, linkProviderByToken } from "@/lib/memberLink";
+
+export const LINK_COOKIE = "mafia_link_token";
 
 const providers = [
   DiscordProvider({
@@ -27,13 +31,21 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
 
 // Autoriza un login de Google por email: debe ser miembro del clan
 // (members.email) o estar en discord_authorized_users.email.
-async function isGoogleAllowed(sql, email) {
-  if (!email) return false;
+async function isGoogleAllowed(sql, email, googleSub) {
+  if (!email && !googleSub) return false;
   const [authorized, members] = await Promise.all([
-    sql`SELECT 1 FROM discord_authorized_users WHERE LOWER(email) = ${email} LIMIT 1`,
-    sql`SELECT 1 FROM members WHERE LOWER(email) = ${email} LIMIT 1`,
+    sql`SELECT 1 FROM discord_authorized_users WHERE LOWER(email) = ${email || "__none__"} LIMIT 1`,
+    sql`SELECT 1 FROM members WHERE LOWER(email) = ${email || "__none__"} OR google_sub = ${googleSub || "__none__"} LIMIT 1`,
   ]);
   return authorized.length > 0 || members.length > 0;
+}
+
+function readLinkToken() {
+  try {
+    return cookies().get(LINK_COOKIE)?.value || null;
+  } catch (_e) {
+    return null;
+  }
 }
 
 export const authOptions = {
@@ -42,11 +54,32 @@ export const authOptions = {
     async signIn({ user, account, profile }) {
       try {
         const sql = getDb();
+        await ensureLinkColumns(sql);
+
+        const provider = account?.provider || "discord";
+
+        // --- Vinculación por link de miembro (abre el login cerrado solo si el token es válido) ---
+        const linkToken = readLinkToken();
+        if (linkToken) {
+          const ids = provider === "google"
+            ? { email: user?.email || profile?.email, googleSub: profile?.sub }
+            : { discordId: profile?.id, discordUsername: profile?.username, email: user?.email };
+          const res = await linkProviderByToken(linkToken, provider, ids);
+          if (res.ok) {
+            await logSession({ action: "LINK", user: profile || { email: user?.email, id: profile?.sub }, request: null });
+            return true;
+          }
+          if (res.reason === "dup") {
+            // Ese Discord/Google ya pertenece a otro miembro.
+            return "/vincular?error=dup";
+          }
+          // token inválido / sin datos -> cae a la lógica normal (cerrada)
+        }
 
         // --- Google ---
-        if (account?.provider === "google") {
+        if (provider === "google") {
           const email = (user?.email || profile?.email || "").toLowerCase();
-          const isAllowed = await isGoogleAllowed(sql, email);
+          const isAllowed = await isGoogleAllowed(sql, email, profile?.sub);
 
           if (isAllowed) {
             await sql`
@@ -143,11 +176,13 @@ export const authOptions = {
       if (account?.provider === "google") {
         const email = (user?.email || profile?.email || "").toLowerCase();
         token.email = user?.email || profile?.email || token.email;
+        if (profile?.sub) token.googleSub = profile.sub;
         try {
           const sql = getDb();
           const [member] = await sql`
             SELECT discord_id, email_verified FROM members
-            WHERE LOWER(email) = ${email} LIMIT 1
+            WHERE LOWER(email) = ${email || "__none__"} OR google_sub = ${profile?.sub || "__none__"}
+            LIMIT 1
           `;
           if (member?.discord_id) token.discordId = member.discord_id;
           token.emailVerified = member?.email_verified || false;
@@ -155,7 +190,7 @@ export const authOptions = {
           if (!token.discordId) {
             const [au] = await sql`
               SELECT discord_id, discord_username FROM discord_authorized_users
-              WHERE LOWER(email) = ${email} LIMIT 1
+              WHERE LOWER(email) = ${email || "__none__"} LIMIT 1
             `;
             if (au?.discord_id) {
               token.discordId = au.discord_id;
@@ -262,22 +297,37 @@ export const authOptions = {
           session.user.permissions = { is_admin: false };
         }
 
-        // Estado de email verification (sin borrar el email de Google si no hay miembro)
+        // Resolver el MIEMBRO del clan por cualquiera de sus proveedores
+        // (discord_id, google_sub o email). Define si es "miembro reconocido".
         try {
           const sql = getDb();
+          const email = (session.user.email || token.email || "").toLowerCase();
+          const gsub = token.googleSub || "__none__";
           const [member] = await sql`
-            SELECT email, email_verified FROM members
-            WHERE discord_id = ${discordId}
+            SELECT id, name, email, email_verified, discord_id, google_sub
+            FROM members
+            WHERE discord_id = ${discordId || "__none__"}
+               OR google_sub = ${gsub}
+               OR LOWER(email) = ${email || "__none__"}
+            LIMIT 1
           `;
           if (member) {
+            session.user.memberId = member.id;
+            session.user.isMember = true;
+            session.user.memberName = member.name;
             session.user.email = member.email || session.user.email || token.email || null;
             session.user.emailVerified = member.email_verified || false;
+            // Si no teníamos discordId pero el miembro lo tiene, úsalo para permisos
+            if (!session.user.discordId && member.discord_id) session.user.discordId = member.discord_id;
           } else {
+            session.user.memberId = null;
+            session.user.isMember = false;
             session.user.email = session.user.email || token.email || null;
             session.user.emailVerified = token.emailVerified || false;
           }
         } catch (error) {
-          console.error("Error loading email verification status:", error);
+          console.error("Error loading member/verification status:", error);
+          session.user.isMember = false;
           session.user.emailVerified = false;
         }
       }
