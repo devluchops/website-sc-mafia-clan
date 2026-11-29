@@ -41,7 +41,7 @@ function VincularContent() {
 
   const connect = (provider) => {
     setLinkCookie(token);
-    signIn(provider, { callbackUrl: "/?vinculado=1" });
+    signIn(provider, { callbackUrl: "/profile?completar=1" });
   };
 
   const box = {
