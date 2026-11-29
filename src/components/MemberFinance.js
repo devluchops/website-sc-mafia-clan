@@ -15,20 +15,22 @@ function money(n) {
 }
 
 export default function MemberFinance() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const roles = session?.user?.roles;
+  const canView = !!((Array.isArray(roles) && roles.includes("socio")) || session?.user?.permissions?.is_admin);
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (status !== "authenticated") return;
+    if (status !== "authenticated" || !canView) return;
     fetch("/api/finance/summary")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => { if (!d.error) setData(d); })
       .catch(() => setFailed(true));
-  }, [status]);
+  }, [status, canView]);
 
-  // Solo visible para miembros logueados
-  if (status !== "authenticated" || failed || !data) return null;
+  // Solo visible para socios y admins
+  if (!canView || failed || !data) return null;
 
   const balance = data.balance || 0;
 

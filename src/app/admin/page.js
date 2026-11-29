@@ -646,6 +646,34 @@ export default function AdminDashboard() {
   const [notifForm, setNotifForm] = useState({ title: "", body: "", url: "", detail: "" });
   const [expandedNotif, setExpandedNotif] = useState({}); // { [logId]: true } detalle por dispositivo
   const [notifAudience, setNotifAudience] = useState({ type: "all", value: "" }); // audiencia: todos/raza/rango
+  const [allRoles, setAllRoles] = useState([]); // roles del clan disponibles
+  const [memberRolesMap, setMemberRolesMap] = useState({}); // { [memberId]: [keys] }
+
+  const loadRolesFor = async (memberId) => {
+    try {
+      const res = await fetch(`/api/admin/members/roles?memberId=${memberId}`);
+      const d = await res.json();
+      if (res.ok) {
+        setAllRoles(d.roles || []);
+        setMemberRolesMap((m) => ({ ...m, [memberId]: d.memberRoles || [] }));
+      }
+    } catch (_e) {}
+  };
+
+  const toggleMemberRole = async (memberId, key) => {
+    const current = memberRolesMap[memberId] || [];
+    const next = current.includes(key) ? current.filter((k) => k !== key) : [...current, key];
+    setMemberRolesMap((m) => ({ ...m, [memberId]: next })); // optimista
+    try {
+      const res = await fetch("/api/admin/members/roles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ memberId, roleKeys: next }),
+      });
+      const d = await res.json();
+      if (res.ok) setMemberRolesMap((m) => ({ ...m, [memberId]: d.memberRoles || next }));
+    } catch (_e) {}
+  };
   const [notifSending, setNotifSending] = useState(false);
   const [notifResult, setNotifResult] = useState("");
   const [pushCount, setPushCount] = useState(null);
@@ -2932,6 +2960,7 @@ export default function AdminDashboard() {
                               setExpandedMember(null);
                             } else {
                               setExpandedMember(member.id);
+                              loadRolesFor(member.id);
                             }
                           }}
                         >
@@ -2974,6 +3003,40 @@ export default function AdminDashboard() {
                               <Button onClick={() => handleStartEdit(member)} style={{ padding: "6px 12px", fontSize: 12 }}>
                                 ✏️ Editar
                               </Button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Roles del clan (socio, etc.) */}
+                        <div style={{ marginBottom: 16, paddingBottom: 14, borderBottom: `1px solid ${darkGold}` }}>
+                          <div style={{ color: textMuted, fontSize: 11, textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 }}>
+                            Roles del clan <span style={{ textTransform: "none", letterSpacing: 0 }}>(socio ve finanzas)</span>
+                          </div>
+                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                            {allRoles.length === 0 ? (
+                              <span style={{ color: textMuted, fontSize: 12 }}>Cargando…</span>
+                            ) : (
+                              allRoles.map((r) => {
+                                const active = (memberRolesMap[member.id] || []).includes(r.key);
+                                return (
+                                  <button
+                                    key={r.key}
+                                    onClick={() => toggleMemberRole(member.id, r.key)}
+                                    style={{
+                                      padding: "5px 12px",
+                                      borderRadius: 999,
+                                      fontSize: 12,
+                                      fontFamily: "'Oxanium', sans-serif",
+                                      cursor: "pointer",
+                                      color: active ? "#0c0c0c" : textLight,
+                                      background: active ? gold : "transparent",
+                                      border: `1.5px solid ${active ? gold : darkGold}`,
+                                    }}
+                                  >
+                                    {active ? "✓ " : ""}{r.label}
+                                  </button>
+                                );
+                              })
                             )}
                           </div>
                         </div>
