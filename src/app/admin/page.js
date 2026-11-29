@@ -1787,13 +1787,13 @@ export default function AdminDashboard() {
       const res = await fetch("/api/admin/members/link", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ memberId }),
+        body: JSON.stringify({ memberId, regenerate: discordUserModal.regenerate === true }),
       });
       const data = await res.json();
       if (res.ok) {
         const invite = `Hola ${member?.name || ""}, te damos acceso a la web del Clan MAFIA.\n\nEntra, vincula tu cuenta (Google o Discord) y completa tu perfil (cumpleaños, raza y WhatsApp). ¡Bienvenido al clan!\n\nTu link de acceso:\n${data.url}`;
         try { await navigator.clipboard.writeText(invite); } catch (_e) {}
-        setDiscordUserModal({ ...discordUserModal, generatedLink: data.url, generatedInvite: invite, generatedFor: member?.name || "" });
+        setDiscordUserModal({ ...discordUserModal, generatedLink: data.url, generatedInvite: invite, generatedFor: member?.name || "", regenerate: false });
         showMessage(`✅ Invitación generada y copiada${member ? " para " + member.name : ""}`);
         loadData();
       } else {
@@ -5810,7 +5810,10 @@ export default function AdminDashboard() {
       >
         <div style={{ marginBottom: 20, padding: 12, background: "rgba(255,194,78,0.05)", borderRadius: 6 }}>
           <p style={{ fontSize: 12, color: textMuted, margin: 0 }}>
-            Elige un miembro y genera su <strong>link de acceso</strong>. Se lo envías por WhatsApp/Discord; al abrirlo entra con Google o Discord y queda vinculado a su cuenta. Sus permisos y roles los manejas en la tabla de abajo y en el detalle del miembro.
+            Elige un miembro y obtén su <strong>link de acceso</strong>. Se lo envías por WhatsApp/Discord; al abrirlo entra con Google o Discord y queda vinculado a su cuenta. Sus permisos y roles los manejas en la tabla de abajo y en el detalle del miembro.
+          </p>
+          <p style={{ fontSize: 11.5, color: textMuted, margin: "8px 0 0" }}>
+            El link se <strong>reutiliza</strong>: puedes copiarlo las veces que quieras sin invalidar el que ya enviaste.
           </p>
         </div>
 
@@ -5823,6 +5826,16 @@ export default function AdminDashboard() {
             ...members.map(m => `${m.id}:${m.name}`)
           ]}
         />
+
+        <label style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 14, cursor: "pointer", fontSize: 12.5, color: textLight }}>
+          <input
+            type="checkbox"
+            checked={discordUserModal.regenerate === true}
+            onChange={(e) => setDiscordUserModal({ ...discordUserModal, regenerate: e.target.checked })}
+            style={{ width: 17, height: 17, accentColor: gold, cursor: "pointer" }}
+          />
+          🔄 Generar un link nuevo (invalida el anterior)
+        </label>
 
         {discordUserModal.generatedInvite && (
           <div style={{ marginTop: 16, padding: 12, background: bg, border: `1px solid ${darkGold}`, borderRadius: 8 }}>
@@ -5849,7 +5862,7 @@ export default function AdminDashboard() {
             disabled={!discordUserModal.selectedMemberId || discordUserModal.selectedMemberId === "-- Seleccionar miembro --"}
             style={{ flex: 1 }}
           >
-            Generar link de acceso
+            {discordUserModal.regenerate ? "Generar link nuevo" : "Obtener link de acceso"}
           </Button>
           <Button variant="secondary" onClick={() => setDiscordUserModal({ isOpen: false, selectedMemberId: null, generatedLink: null, generatedInvite: null })} style={{ flex: 1 }}>
             Cerrar

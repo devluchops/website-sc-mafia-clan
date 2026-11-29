@@ -16,12 +16,24 @@ export async function ensureLinkColumns(sql) {
 }
 
 // Genera (o regenera) el token del link de acceso de un miembro y lo devuelve.
+// OJO: esto INVALIDA cualquier link anterior del miembro. Para el uso normal
+// (copiar el link) usar getOrCreateLinkToken, que reutiliza el existente.
 export async function generateLinkToken(memberId) {
   const sql = getDb();
   await ensureLinkColumns(sql);
   const token = crypto.randomBytes(12).toString("base64url");
   await sql`UPDATE members SET link_token = ${token}, updated_at = NOW() WHERE id = ${memberId}`;
   return token;
+}
+
+// Devuelve el token existente del miembro; solo genera uno nuevo si no tiene.
+// Así copiar el link varias veces NO invalida el que ya se envió.
+export async function getOrCreateLinkToken(memberId) {
+  const sql = getDb();
+  await ensureLinkColumns(sql);
+  const [m] = await sql`SELECT link_token FROM members WHERE id = ${memberId} LIMIT 1`;
+  if (m && m.link_token) return m.link_token;
+  return generateLinkToken(memberId);
 }
 
 // Datos mínimos y públicos de un miembro a partir de su token (para la página /vincular).

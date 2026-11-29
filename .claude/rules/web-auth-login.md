@@ -10,9 +10,15 @@ paths: ["src/lib/auth.js", "src/lib/memberLink.js", "src/app/login/**", "src/app
 - Proveedores: **Discord** y **Google** (NextAuth v4). Google es opcional: solo se habilita si existen `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`.
 
 ### Vinculación por link
-- Cada miembro tiene un **link único**: `/vincular?token=<token>`. Se genera desde el admin
-  (botón "🔗 Link acceso" por miembro, o modal "Dar acceso"), vía `POST /api/admin/members/link`
-  (`generateLinkToken` en `src/lib/memberLink.js`).
+- Cada miembro tiene un **link único**: `/vincular?token=<token>`. Se obtiene desde el admin
+  (botón "🔗 Link acceso" por miembro, o modal "Dar acceso"), vía `POST /api/admin/members/link`.
+- **El token se REUTILIZA (decisión del dueño, 2026-11-29):** copiar el link varias veces **no** lo
+  cambia, así no se invalida un link ya enviado. La API usa `getOrCreateLinkToken` por defecto
+  (devuelve el existente; solo genera si no hay). Para invalidar a propósito, mandar `regenerate: true`
+  (checkbox "🔄 Generar un link nuevo" en el modal "Dar acceso") → usa `generateLinkToken`.
+  - **El token no caduca solo.** El cartel "link no válido o ya expiró" en `/vincular` significa que el
+    token **ya no existe** (se regeneró, o llegó cortado). No implica que el miembro ya se vinculó.
+  - `generateLinkToken` / `getOrCreateLinkToken` viven en `src/lib/memberLink.js`.
 - La página `/vincular` guarda el token en una cookie (`mafia_link_token`) y llama a `signIn`.
 - El callback `signIn` de `auth.js` lee esa cookie (`cookies()` de next/headers) y, si es válida,
   **vincula el proveedor al miembro** (`linkProviderByToken`): guarda `discord_id` o `google_sub`/`email`.
