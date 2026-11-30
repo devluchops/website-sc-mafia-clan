@@ -66,6 +66,14 @@ export default function RootLayout({ children }) {
   return (
     <html lang="es">
       <body>
+        {/* Captura el evento de instalación apenas lo dispara el navegador,
+            antes de que monte el banner (si no, se pierde y el banner "no sale"). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e;});",
+          }}
+        />
         <SessionProvider>
           {children}
           <RulesGate />

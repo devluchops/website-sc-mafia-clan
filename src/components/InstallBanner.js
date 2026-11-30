@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 
-const DISMISS_KEY = "mafia_install_dismissed_at";
-const DISMISS_DAYS = 7; // no volver a molestar por 7 días
+// Se oculta solo por esta sesión (no permanente): la tarjeta es FIJA para quien
+// aún no instaló la app, y vuelve a aparecer en la próxima visita.
+const SNOOZE_KEY = "mafia_install_snoozed";
 
 const GOLD = "#ffc24e";
 const GOLD_HI = "#ffd87a";
@@ -28,65 +29,79 @@ export default function InstallBanner() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    // ¿ya instalada? no mostrar
+    // ¿ya instalada? (abierta como app) -> no mostrar
     const standalone =
       window.matchMedia?.("(display-mode: standalone)").matches ||
       window.navigator.standalone === true;
     if (standalone) return;
 
-    // ¿descartada hace poco?
+    // ¿cerrada en esta sesión? -> respetar hasta recargar/nueva visita
     try {
-      const ts = parseInt(localStorage.getItem(DISMISS_KEY) || "0", 10);
-      if (ts && Date.now() - ts < DISMISS_DAYS * 86400000) return;
+      if (sessionStorage.getItem(SNOOZE_KEY) === "1") return;
     } catch (_e) {}
 
     const ua = window.navigator.userAgent || "";
     const ios = /iphone|ipad|ipod/i.test(ua);
-    const inStandaloneIOS = window.navigator.standalone === true;
     // Safari de verdad (no Chrome/Firefox/Edge iOS ni navegador in-app)
     const isSafari = /safari/i.test(ua) && !/crios|fxios|edgios/i.test(ua);
     setIsIOS(ios);
     setIosIsSafari(isSafari);
 
-    // Android/escritorio: capturar el prompt nativo
+    // Prompt nativo: puede haberse capturado temprano en el layout (window.__bip)
+    // o llegar después. Así no se pierde por la carrera de montaje.
+    if (window.__bip) setInstallEvent(window.__bip);
     const onPrompt = (e) => {
       e.preventDefault();
+      window.__bip = e;
       setInstallEvent(e);
-      setShow(true);
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
 
-    // iPhone: mostrar el aviso con instrucciones tras un momento
-    let t;
-    if (ios && !inStandaloneIOS) {
-      t = setTimeout(() => setShow(true), 2500);
-    }
-
-    const onInstalled = () => setShow(false);
+    const onInstalled = () => {
+      setShow(false);
+      try { window.__bip = null; } catch (_e) {}
+    };
     window.addEventListener("appinstalled", onInstalled);
+
+    // Tarjeta fija: visible para todo el que no la tenga instalada.
+    setShow(true);
 
     return () => {
       window.removeEventListener("beforeinstallprompt", onPrompt);
       window.removeEventListener("appinstalled", onInstalled);
-      if (t) clearTimeout(t);
     };
   }, []);
 
   const dismiss = () => {
     setShow(false);
     setShowSteps(false);
-    try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (_e) {}
+    try { sessionStorage.setItem(SNOOZE_KEY, "1"); } catch (_e) {}
   };
 
   const install = async () => {
-    if (!installEvent) return;
-    installEvent.prompt();
-    try { await installEvent.userChoice; } catch (_e) {}
-    setInstallEvent(null);
-    setShow(false);
+    // Android/escritorio con instalador nativo disponible
+    if (installEvent) {
+      installEvent.prompt();
+      try { await installEvent.userChoice; } catch (_e) {}
+      setInstallEvent(null);
+      try { window.__bip = null; } catch (_e) {}
+      setShow(false);
+      return;
+    }
+    // iPhone o navegador sin instalador nativo -> mostrar pasos
+    setShowSteps(true);
   };
 
   if (!show) return null;
+
+  // Texto corto del botón y del subtítulo según plataforma
+  const canNativeInstall = !!installEvent;
+  const subtitle = isIOS
+    ? (iosIsSafari ? "Se instala en 3 pasos desde Safari." : "Ábrelo en Safari para poder instalarlo.")
+    : canNativeInstall
+      ? "Recibe showmatches y eventos al instante, como una app."
+      : "Instálala desde el menú de tu navegador.";
+  const btnLabel = canNativeInstall ? "Instalar" : "Cómo instalar";
 
   return (
     <>
@@ -134,62 +149,30 @@ export default function InstallBanner() {
           <div style={{ fontWeight: 700, color: "#f4f1ea", fontSize: 15 }}>
             Instala MAFIA en tu celular
           </div>
-          {isIOS ? (
-            <div style={{ color: "#9a948a", fontSize: 12.5, marginTop: 2, lineHeight: 1.4 }}>
-              {iosIsSafari
-                ? "Se instala en 3 pasos desde Safari."
-                : "Ábrelo en Safari para poder instalarlo."}
-            </div>
-          ) : (
-            <div style={{ color: "#9a948a", fontSize: 12.5, marginTop: 2, lineHeight: 1.4 }}>
-              Recibe showmatches y eventos al instante, como una app.
-            </div>
-          )}
+          <div style={{ color: "#9a948a", fontSize: 12.5, marginTop: 2, lineHeight: 1.4 }}>
+            {subtitle}
+          </div>
         </div>
 
-        {isIOS ? (
-          <button
-            onClick={() => setShowSteps(true)}
-            style={{
-              flex: "none",
-              fontFamily: "'Oxanium', sans-serif",
-              fontWeight: 700,
-              textTransform: "uppercase",
-              letterSpacing: 0.5,
-              fontSize: 13,
-              color: "#15110a",
-              background: `linear-gradient(135deg, ${GOLD_HI}, ${GOLD})`,
-              border: "none",
-              borderRadius: 8,
-              padding: "10px 16px",
-              cursor: "pointer",
-            }}
-          >
-            Cómo instalar
-          </button>
-        ) : (
-          installEvent && (
-            <button
-              onClick={install}
-              style={{
-                flex: "none",
-                fontFamily: "'Oxanium', sans-serif",
-                fontWeight: 700,
-                textTransform: "uppercase",
-                letterSpacing: 0.5,
-                fontSize: 13,
-                color: "#15110a",
-                background: `linear-gradient(135deg, ${GOLD_HI}, ${GOLD})`,
-                border: "none",
-                borderRadius: 8,
-                padding: "10px 16px",
-                cursor: "pointer",
-              }}
-            >
-              Instalar
-            </button>
-          )
-        )}
+        <button
+          onClick={install}
+          style={{
+            flex: "none",
+            fontFamily: "'Oxanium', sans-serif",
+            fontWeight: 700,
+            textTransform: "uppercase",
+            letterSpacing: 0.5,
+            fontSize: 13,
+            color: "#15110a",
+            background: `linear-gradient(135deg, ${GOLD_HI}, ${GOLD})`,
+            border: "none",
+            borderRadius: 8,
+            padding: "10px 16px",
+            cursor: "pointer",
+          }}
+        >
+          {btnLabel}
+        </button>
 
         <button
           onClick={dismiss}
@@ -214,7 +197,7 @@ export default function InstallBanner() {
       {showSteps && (
         <div
           role="dialog"
-          aria-label="Pasos para instalar en iPhone"
+          aria-label="Pasos para instalar"
           onClick={() => setShowSteps(false)}
           style={{
             position: "fixed",
@@ -243,7 +226,7 @@ export default function InstallBanner() {
           >
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
               <div style={{ fontWeight: 800, color: "#f4f1ea", fontSize: 17, flex: 1 }}>
-                Instalar MAFIA en iPhone
+                {isIOS ? "Instalar MAFIA en iPhone" : "Instalar MAFIA"}
               </div>
               <button
                 onClick={() => setShowSteps(false)}
@@ -258,7 +241,7 @@ export default function InstallBanner() {
               </button>
             </div>
 
-            {!iosIsSafari && (
+            {isIOS && !iosIsSafari && (
               <div
                 style={{
                   background: "rgba(255,194,78,0.1)",
@@ -277,11 +260,18 @@ export default function InstallBanner() {
             )}
 
             <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 12 }}>
-              {[
-                <>Toca el botón <b style={{ color: GOLD }}>Compartir</b> <ShareGlyph /> en la barra de Safari (abajo en iPhone, arriba en iPad).</>,
-                <>Desliza hacia abajo y elige <b style={{ color: GOLD }}>“Añadir a pantalla de inicio”</b>.</>,
-                <>Revisa que el nombre diga <b style={{ color: GOLD }}>“Clan MAFIA”</b> (si no, edítalo ahí) y toca <b style={{ color: GOLD }}>“Añadir”</b>. El ícono queda en tu pantalla.</>,
-              ].map((txt, i) => (
+              {(isIOS
+                ? [
+                    <>Toca el botón <b style={{ color: GOLD }}>Compartir</b> <ShareGlyph /> en la barra de Safari (abajo en iPhone, arriba en iPad).</>,
+                    <>Desliza hacia abajo y elige <b style={{ color: GOLD }}>“Añadir a pantalla de inicio”</b>.</>,
+                    <>Revisa que el nombre diga <b style={{ color: GOLD }}>“Clan MAFIA”</b> y toca <b style={{ color: GOLD }}>“Añadir”</b>. El ícono queda en tu pantalla.</>,
+                  ]
+                : [
+                    <>Abre el menú del navegador <b style={{ color: GOLD }}>⋮</b> (arriba a la derecha).</>,
+                    <>Elige <b style={{ color: GOLD }}>“Instalar app”</b> o <b style={{ color: GOLD }}>“Añadir a pantalla de inicio”</b>.</>,
+                    <>Confirma. El ícono de <b style={{ color: GOLD }}>Clan MAFIA</b> queda en tu pantalla.</>,
+                  ]
+              ).map((txt, i) => (
                 <li key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
                   <span
                     style={{
@@ -301,7 +291,6 @@ export default function InstallBanner() {
 
             <div style={{ color: "#8b7b5e", fontSize: 12, marginTop: 16, lineHeight: 1.45 }}>
               Ya instalada, ábrela desde ese ícono para recibir showmatches, partidas y anuncios.
-              En Android aparece sola la opción de instalar; en iPhone hay que hacerlo así.
             </div>
 
             <button

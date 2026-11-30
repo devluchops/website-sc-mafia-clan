@@ -35,6 +35,15 @@ paths: ["src/**/*.js", "src/app/globals.css", "public/manifest.*", "public/sw.js
 
 ### PWA
 - Instalable; splash iOS generado en `src/app/pwa/splash/[size]` (el logo es JPEG, no PNG — detectar mime).
+- **Banner de instalación (`InstallBanner`, montado en `layout.js`): es una tarjeta FIJA** para quien no
+  tiene la app. Se oculta solo si ya está instalada (modo `standalone`) o si el usuario la cerró **en esta
+  sesión** (`sessionStorage mafia_install_snoozed`, no un silencio permanente). Vuelve a salir en la próxima
+  visita. Antes usaba un silencio de 7 días (`localStorage`) + timer iOS 2.5s + solo evento nativo en
+  Android/escritorio → "no se montaba" cuando el navegador disparaba `beforeinstallprompt` antes del montaje.
+- **Fix de la carrera:** un `<script>` inline en `layout.js` captura `beforeinstallprompt` apenas ocurre y lo
+  guarda en `window.__bip`; el banner lo lee al montar (y sigue escuchando). Así no se pierde el instalador nativo.
+- El botón siempre hace algo: **"Instalar"** dispara el instalador nativo (Android/escritorio) si hay evento;
+  si no, **"Cómo instalar"** abre los pasos (iPhone → Safari 3 pasos; Android/otro → menú ⋮ → Instalar app).
 - `public/sw.js`: NO cachea (fetch no-op) salvo la lógica de badge; el service worker no sirve JS viejo.
 - Meta `apple-mobile-web-app-capable: yes` en el layout para el splash en iOS.
 - Un link https **no** abre la PWA en iPhone (ver `web-auth-login`).
