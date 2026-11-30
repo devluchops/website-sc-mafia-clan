@@ -41,8 +41,16 @@ Como el login puede ser Google **o** Discord, nada que identifique al usuario pu
 
 ### Perfil del miembro — datos obligatorios al vincularse
 - Tras vincular, el miembro cae en `/profile?completar=1`.
-- **Obligatorios:** fecha de **cumpleaños**, **raza principal** y **teléfono/WhatsApp** (validación + banner;
-  no deja guardar sin ellos).
+- **Obligatorios:** fecha de **cumpleaños**, **raza principal** y **teléfono/WhatsApp**.
+- **Gate bloqueante (`ProfileGate`, decisión del dueño 2026-11-29):** si a un miembro autenticado le falta
+  alguno de los 3, un popup bloqueante lo obliga a completarlos (no puede usar el sitio; única salida =
+  cerrar sesión). Aparece **después** del gate de reglas (`z-index` 3900 < 4000). Montado en `layout.js`
+  dentro de `SessionProvider`; no se renderiza en `/admin`, `/login`, `/vincular` ni `/profile`.
+  - **Por qué existe:** el `/profile?completar=1` + banner era **blando** — solo impedía *guardar*, no *salir*,
+    así que un miembro (p.ej. "MAFIA]`PC", Google) entraba, aceptaba reglas y se iba sin cumpleaños → quedaba
+    con `birth_date/main_race/phone` en NULL. El gate lo vuelve obligatorio de verdad.
+  - El form del gate manda el **perfil completo** al `PUT /api/profile` (que sobrescribe con `|| null`), para
+    no borrar avatar/redes/about_me. La página `/profile` sigue teniendo el editor completo (ahí el banner + no-deja-guardar).
 - Teléfono con **selector de país** (bandera + código) para miembros del extranjero.
 - `/api/profile` permite editar: about_me, avatar, phone, birth_date, main_race, redes sociales.
 
