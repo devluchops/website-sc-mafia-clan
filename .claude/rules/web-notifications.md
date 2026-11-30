@@ -9,6 +9,10 @@ paths: ["src/lib/push.js", "public/sw.js", "src/components/NotifyBell.js", "src/
 - Librería `web-push` (VAPID). iPhone usa APNs (`web.push.apple.com`), Android FCM (`fcm.googleapis.com`).
   iOS requiere 16.4+ y la PWA **instalada** + permiso de notificaciones.
 - Push **no entrega avisos pasados** — solo llega lo que se envía después de suscribirse.
+- **TTL de 6h (`PUSH_TTL_SECONDS` en `src/lib/push.js`):** cada push caduca a las 6 horas. Sin TTL, `web-push`
+  usa ~4 semanas y APNs/FCM **guardaban** el aviso y lo entregaban días después (al instalar la PWA o reconectar).
+  Pasó el 2026-11-29: un miembro instaló la app y le llegaron 2 avisos del 27-nov ("Nuevo jeque Neo", "Ya estás
+  en la app"). Con TTL corto, un aviso viejo expira y no se entrega tarde. Subirlo/bajarlo = cambiar esa constante.
 - Tablas: `push_subscriptions` (endpoint, p256dh, auth, user_agent, topics, **discord_id** para segmentar),
   `push_log` (title, body, url, kind, sent_by, sent, removed, total, **results** JSONB por dispositivo, detail).
 - `sendPushToAll(payload, meta)`: filtra por `topic` y por `meta.audience` (`{type:'all'|'race'|'rank', value}`);

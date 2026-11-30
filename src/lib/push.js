@@ -6,6 +6,12 @@ const webpush = webpushImport.default || webpushImport;
 
 let configured = false;
 
+// Caducidad del push (TTL). Si el dispositivo está offline/sin la PWA instalada,
+// el servicio de push (APNs/FCM) guarda el aviso; sin TTL, web-push usa ~4 semanas
+// y entregaba avisos viejos al instalar/reconectar días después. 6h = llega a quien
+// estuvo un rato sin señal, pero no caen avisos de días atrás.
+const PUSH_TTL_SECONDS = 6 * 60 * 60;
+
 function configure() {
   if (configured) return true;
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -167,7 +173,8 @@ export async function sendPushToAll(payload, meta = {}) {
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          body
+          body,
+          { TTL: PUSH_TTL_SECONDS }
         );
         sent++;
         results.push({ device, status: "ok", code: 201 });
