@@ -4,7 +4,12 @@ export function getDb() {
   if (!process.env.DATABASE_URL) {
     throw new Error('DATABASE_URL no está configurado');
   }
-  return neon(process.env.DATABASE_URL);
+  // El driver de Neon usa fetch() por dentro y Next.js cachea esos fetch en su
+  // Data Cache. Sin desactivarlo, una ruta que no ponga `revalidate = 0` sirve
+  // resultados VIEJOS de la BD (pasó con /api/notifications: devolvía 2 avisos
+  // congelados aunque la tabla tuviera 10). `cache: 'no-store'` fuerza a leer
+  // siempre fresco de Neon en todas las rutas. 2026-11-30.
+  return neon(process.env.DATABASE_URL, { fetchOptions: { cache: 'no-store' } });
 }
 
 // Esquema de la base de datos
