@@ -6,7 +6,13 @@ paths: ["src/lib/db.js", "src/lib/*.js", "src/app/api/**", "scripts/**"]
 ## Clan MAFIA — Base de datos (Neon)
 
 ### Conexión
-- Neon serverless: `src/lib/db.js` (`getDb()` → `neon(process.env.DATABASE_URL)`).
+- Neon serverless: `src/lib/db.js` (`getDb()` → `neon(process.env.DATABASE_URL, { fetchOptions: { cache: 'no-store' } })`).
+- **`cache: 'no-store'` es OBLIGATORIO (fix 2026-11-30):** el driver de Neon consulta por `fetch()`, y Next.js
+  cachea esos `fetch` en su Data Cache. Sin desactivarlo, una ruta GET que **no** declare `export const revalidate = 0`
+  sirve resultados **viejos** de la BD aunque la tabla haya cambiado. Pasó con `/api/notifications`: devolvía 2 avisos
+  congelados (del 27-nov) aunque `push_log` tenía 10 — misma BD, mismo deploy, sin caché de CDN (`x-vercel-cache: MISS`),
+  pero el `fetch` interno estaba cacheado. `/api/clan` no sufría porque sí tenía `revalidate = 0`. El `no-store` en
+  `getDb` lo arregla para TODAS las rutas; igual conviene poner `dynamic='force-dynamic'` + `revalidate=0` en cada GET de datos.
 - Tablas no tienen migraciones centrales: cada lib crea/parcha su tabla con `CREATE TABLE IF NOT EXISTS`
   y `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` (idempotente). Mantener ese patrón.
 

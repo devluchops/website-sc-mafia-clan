@@ -4,6 +4,7 @@ import { getPushLog } from "@/lib/push";
 // Bandeja pública: los últimos avisos del clan (solo lo que la gente debe ver).
 // Sin datos de admin (quién envió, resultados por dispositivo).
 export const dynamic = "force-dynamic";
+export const revalidate = 0; // no cachear el historial de avisos (ver getDb)
 
 export async function GET() {
   try {
