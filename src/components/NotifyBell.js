@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import PushControls from "./PushControls";
 
 const SEEN_KEY = "mafia_notif_last_seen_id";
-const HIDDEN_KEY = "mafia_notif_hidden_before_id"; // oculta todos los avisos con id <= este valor
-const DISMISSED_KEY = "mafia_notif_dismissed_ids"; // ids descartados uno por uno
+const HIDDEN_KEY = "mafia_notif_hidden_before_id"; // "Limpiar": oculta los avisos con id <= este valor
+const DISMISSED_KEY = "mafia_notif_dismissed_ids"; // ids descartados uno por uno con la ✕
 
 function Bell({ size = 26, color = "#15110a" }) {
   return (
@@ -44,6 +44,8 @@ export default function NotifyBell() {
   const [subscribed, setSubscribed] = useState(false);
   const [pushSupported, setPushSupported] = useState(false);
   const [showManage, setShowManage] = useState(false);
+  const [loaded, setLoaded] = useState(false);   // ya terminó la primera carga
+  const [loadError, setLoadError] = useState(false); // la carga falló
 
   const readInt = (key) => {
     try { return parseInt(localStorage.getItem(key) || "0", 10) || 0; } catch (_e) { return 0; }
@@ -62,6 +64,8 @@ export default function NotifyBell() {
       .then((d) => {
         const list = Array.isArray(d.items) ? d.items : [];
         setItems(list);
+        setLoadError(false);
+        setLoaded(true);
         // Dispositivo nuevo (nunca guardó su "última vista"): arranca AL DÍA.
         // El historial no se le marca como nuevo; solo cuentan los avisos que lleguen después.
         try {
@@ -72,7 +76,7 @@ export default function NotifyBell() {
           }
         } catch (_e) {}
       })
-      .catch(() => {});
+      .catch(() => { setLoadError(true); setLoaded(true); });
   }, []);
 
   const refreshSub = useCallback(() => {
@@ -118,6 +122,14 @@ export default function NotifyBell() {
 
   const maxId = items.reduce((m, it) => (it.id > m ? it.id : m), 0);
   const unread = visibleItems.filter((it) => it.id > lastSeen).length;
+
+  // Avisos que existen en el servidor pero este dispositivo ocultó con "Limpiar".
+  // Permiten recuperar lo limpiado (por si fue sin querer) y que nunca parezca roto.
+  const hiddenCount = items.filter((it) => it.id <= hiddenBefore && !dismissed.includes(it.id)).length;
+  const showPrevious = () => {
+    setHiddenBefore(0);
+    try { localStorage.setItem(HIDDEN_KEY, "0"); } catch (_e) {}
+  };
 
   const clearBadge = () => {
     if ("clearAppBadge" in navigator) { try { navigator.clearAppBadge().catch(() => {}); } catch (_e) {} }
@@ -213,7 +225,31 @@ export default function NotifyBell() {
 
             <div className="notify-feed">
               {visibleItems.length === 0 ? (
-                <p className="notify-feed-empty">Todavía no hay avisos.</p>
+                !loaded ? (
+                  <p className="notify-feed-empty">Cargando avisos…</p>
+                ) : loadError ? (
+                  <p className="notify-feed-empty">
+                    No se pudieron cargar los avisos.{" "}
+                    <button
+                      onClick={loadItems}
+                      style={{ background: "none", border: "none", color: "#ffc24e", cursor: "pointer", textDecoration: "underline", font: "inherit", padding: 0 }}
+                    >
+                      Reintentar
+                    </button>
+                  </p>
+                ) : hiddenCount > 0 ? (
+                  <p className="notify-feed-empty">
+                    Limpiaste los avisos anteriores.{" "}
+                    <button
+                      onClick={showPrevious}
+                      style={{ background: "none", border: "none", color: "#ffc24e", cursor: "pointer", textDecoration: "underline", font: "inherit", padding: 0 }}
+                    >
+                      Ver anteriores ({hiddenCount})
+                    </button>
+                  </p>
+                ) : (
+                  <p className="notify-feed-empty">Todavía no hay avisos.</p>
+                )
               ) : (
                 visibleItems.map((it) => {
                   const isUnread = it.id > lastSeen;
