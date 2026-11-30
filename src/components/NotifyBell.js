@@ -4,9 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import PushControls from "./PushControls";
 
+// La campanita SIEMPRE refleja los avisos del clan (servidor, últimos 30), del más
+// nuevo al más viejo. Lo único por-dispositivo es "hasta qué id ya vi" (para el
+// globito de no-leídos): vive en localStorage y no esconde nada de la lista.
+// Antes había dos filtros por-dispositivo ("Limpiar" = ocultar por fecha, y ✕ =
+// descartar uno a uno) que se peleaban y dejaban la campanita mostrando subconjuntos
+// imposibles de entender (p.ej. solo los 2 más viejos). Se eliminaron por eso.
 const SEEN_KEY = "mafia_notif_last_seen_id";
-const HIDDEN_KEY = "mafia_notif_hidden_before_id"; // "Limpiar": oculta los avisos con id <= este valor
-const DISMISSED_KEY = "mafia_notif_dismissed_ids"; // ids descartados uno por uno con la ✕
 
 function Bell({ size = 26, color = "#15110a" }) {
   return (
@@ -39,8 +43,6 @@ export default function NotifyBell() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [lastSeen, setLastSeen] = useState(0);
-  const [hiddenBefore, setHiddenBefore] = useState(0);
-  const [dismissed, setDismissed] = useState([]);
   const [subscribed, setSubscribed] = useState(false);
   const [pushSupported, setPushSupported] = useState(false);
   const [showManage, setShowManage] = useState(false);
@@ -49,13 +51,6 @@ export default function NotifyBell() {
 
   const readInt = (key) => {
     try { return parseInt(localStorage.getItem(key) || "0", 10) || 0; } catch (_e) { return 0; }
-  };
-  const readDismissed = () => {
-    try {
-      const raw = localStorage.getItem(DISMISSED_KEY);
-      const arr = raw ? JSON.parse(raw) : [];
-      return Array.isArray(arr) ? arr : [];
-    } catch (_e) { return []; }
   };
 
   const loadItems = useCallback(() => {
@@ -91,8 +86,6 @@ export default function NotifyBell() {
     if (typeof window === "undefined") return;
     setMounted(true);
     setLastSeen(readInt(SEEN_KEY));
-    setHiddenBefore(readInt(HIDDEN_KEY));
-    setDismissed(readDismissed());
     setPushSupported(
       "serviceWorker" in navigator && "PushManager" in window && "Notification" in window
     );
@@ -115,21 +108,11 @@ export default function NotifyBell() {
     };
   }, [loadItems, refreshSub]);
 
-  // Avisos realmente visibles para este dispositivo (descartados no reaparecen)
-  const visibleItems = items
-    .filter((it) => it.id > hiddenBefore && !dismissed.includes(it.id))
-    .sort((a, b) => b.id - a.id);
+  // La campanita muestra TODOS los avisos del servidor, del más nuevo al más viejo.
+  const visibleItems = [...items].sort((a, b) => b.id - a.id);
 
   const maxId = items.reduce((m, it) => (it.id > m ? it.id : m), 0);
   const unread = visibleItems.filter((it) => it.id > lastSeen).length;
-
-  // Avisos que existen en el servidor pero este dispositivo ocultó con "Limpiar".
-  // Permiten recuperar lo limpiado (por si fue sin querer) y que nunca parezca roto.
-  const hiddenCount = items.filter((it) => it.id <= hiddenBefore && !dismissed.includes(it.id)).length;
-  const showPrevious = () => {
-    setHiddenBefore(0);
-    try { localStorage.setItem(HIDDEN_KEY, "0"); } catch (_e) {}
-  };
 
   const clearBadge = () => {
     if ("clearAppBadge" in navigator) { try { navigator.clearAppBadge().catch(() => {}); } catch (_e) {} }
@@ -140,31 +123,12 @@ export default function NotifyBell() {
     }
   };
 
+  // "Marcar leídas": apaga el globito rojo de no-leídos (por dispositivo). No esconde
+  // la lista: los avisos siguen visibles como historial del clan.
   const markAllSeen = () => {
     if (!maxId) return;
     setLastSeen(maxId);
     try { localStorage.setItem(SEEN_KEY, String(maxId)); } catch (_e) {}
-    clearBadge();
-  };
-
-  // Borrar todos los avisos actuales: no vuelven a aparecer, los nuevos (id mayor) sí
-  const clearAll = () => {
-    if (!maxId) return;
-    setHiddenBefore(maxId);
-    try { localStorage.setItem(HIDDEN_KEY, String(maxId)); } catch (_e) {}
-    setLastSeen(maxId);
-    try { localStorage.setItem(SEEN_KEY, String(maxId)); } catch (_e) {}
-    clearBadge();
-  };
-
-  // Descartar un aviso individual
-  const dismissOne = (id) => {
-    setDismissed((prev) => {
-      if (prev.includes(id)) return prev;
-      const next = [...prev, id];
-      try { localStorage.setItem(DISMISSED_KEY, JSON.stringify(next)); } catch (_e) {}
-      return next;
-    });
     clearBadge();
   };
 
@@ -209,9 +173,9 @@ export default function NotifyBell() {
             <div className="notify-inbox-head">
               <span className="notify-inbox-ico"><Bell size={20} color="#ffc24e" /></span>
               <h3>Avisos del clan</h3>
-              {visibleItems.length > 0 && (
-                <button className="notify-clear" onClick={clearAll} aria-label="Borrar todos los avisos">
-                  Limpiar
+              {unread > 0 && (
+                <button className="notify-clear" onClick={markAllSeen} aria-label="Marcar todos como leídos">
+                  Marcar leídas
                 </button>
               )}
             </div>
@@ -237,16 +201,6 @@ export default function NotifyBell() {
                       Reintentar
                     </button>
                   </p>
-                ) : hiddenCount > 0 ? (
-                  <p className="notify-feed-empty">
-                    Limpiaste los avisos anteriores.{" "}
-                    <button
-                      onClick={showPrevious}
-                      style={{ background: "none", border: "none", color: "#ffc24e", cursor: "pointer", textDecoration: "underline", font: "inherit", padding: 0 }}
-                    >
-                      Ver anteriores ({hiddenCount})
-                    </button>
-                  </p>
                 ) : (
                   <p className="notify-feed-empty">Todavía no hay avisos.</p>
                 )
@@ -262,13 +216,6 @@ export default function NotifyBell() {
                       role={clickable ? "button" : undefined}
                       tabIndex={clickable ? 0 : undefined}
                     >
-                      <button
-                        className="nfi-x"
-                        onClick={(e) => { e.stopPropagation(); dismissOne(it.id); }}
-                        aria-label="Descartar aviso"
-                      >
-                        ✕
-                      </button>
                       <div className="nfi-top">
                         {isUnread && <span className="nfi-dot" aria-hidden="true" />}
                         <strong className="nfi-title">{it.title}</strong>

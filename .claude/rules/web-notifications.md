@@ -37,22 +37,21 @@ acepta un flag `notify` en el body y lo dispara con `sendPushToAll` (no bloquea 
 
 ### Campana / bandeja (NotifyBell)
 - "Centro de avisos": lee `/api/notifications` (público, `no-store`), ordena por id desc.
-- No-leídos por dispositivo con `localStorage`: `mafia_notif_last_seen_id`, `mafia_notif_hidden_before_id`
-  (botón "Limpiar"), `mafia_notif_dismissed_ids` (✕ por aviso).
-- **Todo es POR DISPOSITIVO** (decisión del dueño, confirmada): "Limpiar", la ✕ y el "ya visto" viven solo en
-  el `localStorage` de ese navegador. **El servidor (`push_log`) no se toca** → no borra para el clan, otros
-  dispositivos ven los avisos igual, y las **nuevas** (id mayor que `hidden_before`) siguen apareciendo en todos.
+- **Modelo simple (decisión del dueño, 2026-11-30): la campanita SIEMPRE espeja los avisos del servidor**
+  (últimos 30 de `push_log`), del más nuevo al más viejo, **sin filtros que escondan la lista**. Lo único
+  por-dispositivo es `mafia_notif_last_seen_id` (`localStorage`) para el globito rojo de no-leídos.
+- **"Marcar leídas"** (antes "Limpiar") solo apaga el globito rojo (pone `last_seen = maxId`); **no esconde
+  nada**, los avisos siguen como historial del clan. Nada de esto toca `push_log` ni afecta a otros miembros.
 - **Dispositivo nuevo arranca "al día":** en la primera carga guarda el max id como visto (no marca el historial como nuevo).
-- **Estado vacío honesto (fix 2026-11-30):** la campanita mostraba "Todavía no hay avisos" aunque los push sí
-  llegaran al celular (estaban en `push_log`, pero el filtro `hidden_before` de "Limpiar" los ocultaba en ese
-  aparato, o la primera carga aún no resolvía). Ahora el feed distingue: **`loaded`/`loadError`** (no dice "no hay
-  avisos" mientras carga; si falla, botón "Reintentar"); y si "Limpiar" ocultó avisos que aún existen en el
-  servidor (`hiddenCount > 0`), muestra **"Limpiaste los avisos anteriores → Ver anteriores (N)"** (`showPrevious`
-  pone `hidden_before = 0`) para recuperarlos. Así nunca parece rota. `web-push`/`push_log` no cambian.
+- **Por qué se simplificó:** antes había DOS filtros por-dispositivo que se peleaban — `mafia_notif_hidden_before_id`
+  ("Limpiar", ocultaba por fecha) y `mafia_notif_dismissed_ids` (✕ por aviso). Dejaban la campanita en estados
+  imposibles de entender: p.ej. vacía con los push ya en el celular, o mostrando **solo los 2 más viejos**
+  (hidden_before ocultaba los viejos y dismissed los nuevos). Se **eliminaron ambos**; ya no se leen esos keys.
+- **Estado vacío honesto:** el feed distingue **`loaded`/`loadError`** — no dice "no hay avisos" mientras carga;
+  si la carga falla, muestra "Reintentar". `web-push`/`push_log` no cambian.
 - **Recarga al reabrir la app:** además de `visibilitychange`, escucha `pageshow` (bfcache) y `focus` + un intervalo
   de 60s mientras está visible. En iOS (PWA) `visibilitychange` no siempre dispara al volver del multitarea, y la
-  campana se quedaba congelada con la lista vieja (no mostraba los avisos nuevos). Los filtros por dispositivo
-  (dismissed / hidden_before / last_seen en localStorage) se respetan igual al recargar.
+  campana se quedaba congelada con la lista vieja (no mostraba los avisos nuevos).
 - Badge rojo en el ícono (Badging API en `public/sw.js`, contador en IndexedDB); se limpia al abrir/ver.
 
 ### Cron — recordatorios de eventos + cumpleaños (`/api/cron/event-reminders`)
