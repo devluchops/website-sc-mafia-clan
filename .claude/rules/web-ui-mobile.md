@@ -47,3 +47,17 @@ paths: ["src/**/*.js", "src/app/globals.css", "public/manifest.*", "public/sw.js
 - `public/sw.js`: NO cachea (fetch no-op) salvo la lógica de badge; el service worker no sirve JS viejo.
 - Meta `apple-mobile-web-app-capable: yes` en el layout para el splash en iOS.
 - Un link https **no** abre la PWA en iPhone (ver `web-auth-login`).
+
+### Blog — galería de fotos (hasta 10)
+- Un post de tipo imagen admite **hasta 10 fotos**. Se guardan en `posts.images` (JSONB, arreglo de URLs);
+  `posts.image` sigue siendo la **portada** (= primera foto) para no tocar las tarjetas ni la lógica previa.
+  Posts viejos (solo `image`) siguen funcionando: el front cae a `[image]`. Ver `web-database`.
+- **Admin** (`admin/page.js`, modal de post): gestor de galería con input `multiple`, miniaturas con ✕ para
+  quitar, contador `X/10` y tope duro de 10. Estado `postImageFiles` (File[] pendientes) + `postModal.post.images`
+  (URLs ya subidas). Al guardar, `handleSavePost` sube cada File nuevo por `/api/admin/upload-post-image`
+  (en bucle, el endpoint sigue siendo de a una) y manda `images` al `POST /api/admin/posts`.
+- **Público** (`page-client.js`, `BlogSection`): en el detalle, 1 foto = imagen grande; varias = **mosaico**
+  (grid) y al tocar abre un **visor/lightbox** (estado `lightbox`) con flechas ‹ ›, contador `i/total`,
+  swipe en celular y teclado (← → Esc). La tarjeta del blog muestra la portada con un badge "N" si hay más de una.
+- `/api/clan` mapea los posts campo por campo: **hay que incluir `images`** ahí (si no, no llega al front).
+- La página `/post/[id]` reutiliza `PageClient`/`BlogSection`, así que hereda la galería sin cambios extra.
