@@ -39,7 +39,16 @@ acepta un flag `notify` en el body y lo dispara con `sendPushToAll` (no bloquea 
 - "Centro de avisos": lee `/api/notifications` (público, `no-store`), ordena por id desc.
 - No-leídos por dispositivo con `localStorage`: `mafia_notif_last_seen_id`, `mafia_notif_hidden_before_id`
   (botón "Limpiar"), `mafia_notif_dismissed_ids` (✕ por aviso).
+- **Todo es POR DISPOSITIVO** (decisión del dueño, confirmada): "Limpiar", la ✕ y el "ya visto" viven solo en
+  el `localStorage` de ese navegador. **El servidor (`push_log`) no se toca** → no borra para el clan, otros
+  dispositivos ven los avisos igual, y las **nuevas** (id mayor que `hidden_before`) siguen apareciendo en todos.
 - **Dispositivo nuevo arranca "al día":** en la primera carga guarda el max id como visto (no marca el historial como nuevo).
+- **Estado vacío honesto (fix 2026-11-30):** la campanita mostraba "Todavía no hay avisos" aunque los push sí
+  llegaran al celular (estaban en `push_log`, pero el filtro `hidden_before` de "Limpiar" los ocultaba en ese
+  aparato, o la primera carga aún no resolvía). Ahora el feed distingue: **`loaded`/`loadError`** (no dice "no hay
+  avisos" mientras carga; si falla, botón "Reintentar"); y si "Limpiar" ocultó avisos que aún existen en el
+  servidor (`hiddenCount > 0`), muestra **"Limpiaste los avisos anteriores → Ver anteriores (N)"** (`showPrevious`
+  pone `hidden_before = 0`) para recuperarlos. Así nunca parece rota. `web-push`/`push_log` no cambian.
 - **Recarga al reabrir la app:** además de `visibilitychange`, escucha `pageshow` (bfcache) y `focus` + un intervalo
   de 60s mientras está visible. En iOS (PWA) `visibilitychange` no siempre dispara al volver del multitarea, y la
   campana se quedaba congelada con la lista vieja (no mostraba los avisos nuevos). Los filtros por dispositivo
