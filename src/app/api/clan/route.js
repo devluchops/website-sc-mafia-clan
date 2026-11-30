@@ -74,6 +74,7 @@ export async function GET() {
         excerpt: p.excerpt,
         content: p.content,
         image: p.image,
+        images: Array.isArray(p.images) ? p.images : (p.image ? [p.image] : []),
         media_type: p.media_type,
         video_url: p.video_url,
         created_by_member_name: p.created_by_member_name,

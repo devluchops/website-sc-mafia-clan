@@ -35,5 +35,6 @@ NODE_PATH=/Users/luisvalencia/Git/clan-mafia/node_modules node /ruta/al/scratchp
 - `roles`, `member_roles` (muchos-a-muchos). `event_rsvps`. `polls`, `poll_votes`.
 - `push_subscriptions`, `push_log`. `events` (+ event_date, event_time, event_type, remind_before_min, reminded_at).
 - `birthday_log` (candado de cumpleaños y fechas especiales; member_id negativo = sentinela de feriados).
-- `clan_finance`, `clan_rules`, `clan_org`, `clan_info`, `posts`, `videos`, `blog_subscribers`,
+- `clan_finance`, `clan_rules`, `clan_org`, `clan_info`, `posts` (+ `image` portada, `images` JSONB =
+  galería hasta 10, `media_type`, `video_url`; ver `web-ui-mobile`), `videos`, `blog_subscribers`,
   `discord_authorized_users` (legacy allowlist).

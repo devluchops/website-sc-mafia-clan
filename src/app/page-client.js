@@ -440,6 +440,7 @@ function BlogPost({ post, session, onViewFull }) {
       ) : post.image ? (
         <div
           style={{
+            position: "relative",
             width: "100%",
             borderRadius: 8,
             overflow: "hidden",
@@ -458,6 +459,21 @@ function BlogPost({ post, session, onViewFull }) {
               display: "block",
             }}
           />
+          {Array.isArray(post.images) && post.images.length > 1 && (
+            <span
+              style={{
+                position: "absolute", right: 8, bottom: 8,
+                background: "rgba(0,0,0,0.7)", color: "#fff", fontSize: 12, fontWeight: 600,
+                padding: "4px 9px", borderRadius: 20, display: "flex", alignItems: "center", gap: 4,
+              }}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="3" width="14" height="14" rx="2" stroke="#fff" strokeWidth="2"/>
+                <path d="M7 21h12a2 2 0 0 0 2-2V9" stroke="#fff" strokeWidth="2" strokeLinecap="round"/>
+              </svg>
+              {post.images.length}
+            </span>
+          )}
         </div>
       ) : null}
       <Tag label={post.tag} />
@@ -1041,6 +1057,7 @@ const styles = {
 function BlogSection({ posts }) {
   const { data: session } = useSession();
   const [selectedPost, setSelectedPost] = useState(null);
+  const [lightbox, setLightbox] = useState(null); // índice de la foto abierta a pantalla grande, o null
 
   // Manejar hash de URL para deep linking
   useEffect(() => {
@@ -1062,6 +1079,27 @@ function BlogSection({ posts }) {
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, [posts]);
 
+  // Fotos del post abierto (galería o foto única), para el visor.
+  const galleryOf = (post) =>
+    post
+      ? (Array.isArray(post.images) && post.images.length
+          ? post.images
+          : (post.image ? [post.image] : []))
+      : [];
+
+  // Teclado en el visor: ← → para navegar, Esc para cerrar.
+  useEffect(() => {
+    if (lightbox === null) return;
+    const gal = galleryOf(selectedPost);
+    const onKey = (e) => {
+      if (e.key === "Escape") setLightbox(null);
+      else if (e.key === "ArrowRight") setLightbox((i) => (i + 1) % gal.length);
+      else if (e.key === "ArrowLeft") setLightbox((i) => (i - 1 + gal.length) % gal.length);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightbox, selectedPost]);
+
   const openPost = (post) => {
     setSelectedPost(post);
     window.history.pushState(null, '', `/post/${post.id}`);
@@ -1069,6 +1107,7 @@ function BlogSection({ posts }) {
 
   const closePost = () => {
     setSelectedPost(null);
+    setLightbox(null);
     window.history.pushState(null, '', '/#blog');
   };
 
@@ -1123,35 +1162,55 @@ function BlogSection({ posts }) {
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Mostrar video o imagen según media_type */}
+            {/* Mostrar video o galería de fotos según media_type */}
             {selectedPost.media_type === "video" && selectedPost.video_url ? (
               <VideoPlayer videoUrl={selectedPost.video_url} />
-            ) : selectedPost.image ? (
-              <div
-                style={{
-                  width: "100%",
-                  maxHeight: 500,
-                  borderRadius: 10,
-                  overflow: "hidden",
-                  marginBottom: 24,
-                  background: "#0f121b",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <img loading="lazy" decoding="async"
-                  src={selectedPost.image}
-                  alt={selectedPost.title}
+            ) : (() => {
+              const gallery = Array.isArray(selectedPost.images) && selectedPost.images.length
+                ? selectedPost.images
+                : (selectedPost.image ? [selectedPost.image] : []);
+              if (!gallery.length) return null;
+              // Una sola foto: grande. Varias: mosaico; tocar abre el visor.
+              if (gallery.length === 1) {
+                return (
+                  <div
+                    onClick={() => setLightbox(0)}
+                    style={{
+                      width: "100%", maxHeight: 500, borderRadius: 10, overflow: "hidden",
+                      marginBottom: 24, background: "#0f121b", display: "flex",
+                      alignItems: "center", justifyContent: "center", cursor: "zoom-in",
+                    }}
+                  >
+                    <img loading="lazy" decoding="async" src={gallery[0]} alt={selectedPost.title}
+                      style={{ width: "100%", height: "auto", maxHeight: 500, objectFit: "contain" }} />
+                  </div>
+                );
+              }
+              return (
+                <div
                   style={{
-                    width: "100%",
-                    height: "auto",
-                    maxHeight: 500,
-                    objectFit: "contain",
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))",
+                    gap: 8, marginBottom: 24,
                   }}
-                />
-              </div>
-            ) : null}
+                >
+                  {gallery.map((url, i) => (
+                    <div
+                      key={i}
+                      onClick={() => setLightbox(i)}
+                      style={{
+                        position: "relative", aspectRatio: "1 / 1", borderRadius: 8,
+                        overflow: "hidden", background: "#0f121b", cursor: "zoom-in",
+                        border: "1px solid rgba(255,255,255,0.08)",
+                      }}
+                    >
+                      <img loading="lazy" decoding="async" src={url} alt={`${selectedPost.title} ${i + 1}`}
+                        style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
 
             <Tag label={selectedPost.tag} />
 
@@ -1221,6 +1280,84 @@ function BlogSection({ posts }) {
           </div>
         </div>
       )}
+
+      {/* Visor de fotos (lightbox) con navegación */}
+      {selectedPost && lightbox !== null && (() => {
+        const gal = galleryOf(selectedPost);
+        if (!gal.length) return null;
+        const idx = ((lightbox % gal.length) + gal.length) % gal.length;
+        const go = (delta) => setLightbox((i) => (i + delta + gal.length) % gal.length);
+        return (
+          <div
+            onClick={() => setLightbox(null)}
+            style={{
+              position: "fixed", inset: 0, zIndex: 5000, background: "rgba(0,0,0,0.92)",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              padding: 16, touchAction: "pan-y",
+            }}
+            onTouchStart={(e) => { e.currentTarget.dataset.sx = e.touches[0].clientX; }}
+            onTouchEnd={(e) => {
+              const sx = parseFloat(e.currentTarget.dataset.sx || "0");
+              const dx = e.changedTouches[0].clientX - sx;
+              if (gal.length > 1 && Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
+            }}
+          >
+            <button
+              onClick={(e) => { e.stopPropagation(); setLightbox(null); }}
+              aria-label="Cerrar"
+              style={{
+                position: "absolute", top: 14, right: 16, width: 40, height: 40, borderRadius: "50%",
+                border: "none", background: "rgba(255,255,255,0.12)", color: "#fff", fontSize: 20, cursor: "pointer",
+              }}
+            >
+              ✕
+            </button>
+
+            <img
+              src={gal[idx]}
+              alt={`${selectedPost.title} ${idx + 1}`}
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: "92vw", maxHeight: "82vh", objectFit: "contain", borderRadius: 8 }}
+            />
+
+            {gal.length > 1 && (
+              <>
+                <button
+                  onClick={(e) => { e.stopPropagation(); go(-1); }}
+                  aria-label="Anterior"
+                  style={{
+                    position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)",
+                    width: 44, height: 44, borderRadius: "50%", border: "none",
+                    background: "rgba(255,255,255,0.14)", color: "#fff", fontSize: 24, cursor: "pointer",
+                  }}
+                >
+                  ‹
+                </button>
+                <button
+                  onClick={(e) => { e.stopPropagation(); go(1); }}
+                  aria-label="Siguiente"
+                  style={{
+                    position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)",
+                    width: 44, height: 44, borderRadius: "50%", border: "none",
+                    background: "rgba(255,255,255,0.14)", color: "#fff", fontSize: 24, cursor: "pointer",
+                  }}
+                >
+                  ›
+                </button>
+                <div
+                  style={{
+                    position: "absolute", bottom: 18, left: "50%", transform: "translateX(-50%)",
+                    background: "rgba(0,0,0,0.6)", color: "#fff", fontSize: 13, fontWeight: 600,
+                    padding: "5px 12px", borderRadius: 20,
+                  }}
+                >
+                  {idx + 1} / {gal.length}
+                </div>
+              </>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

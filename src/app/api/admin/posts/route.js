@@ -6,10 +6,25 @@ import { sendNewPostNotification } from "@/lib/email";
 import { logAudit } from "@/lib/audit";
 import { sendPushToAll } from "@/lib/push";
 
+// Asegura la columna `images` (galería de hasta 10 fotos). La portada sigue en `image`.
+async function ensurePostsMediaColumns(sql) {
+  await sql`ALTER TABLE posts ADD COLUMN IF NOT EXISTS images JSONB`;
+}
+
+// Normaliza el arreglo de imágenes: solo strings, máximo 10.
+function normalizeImages(images, fallbackImage) {
+  let arr = Array.isArray(images)
+    ? images.filter((u) => typeof u === "string" && u.trim()).map((u) => u.trim()).slice(0, 10)
+    : [];
+  if (!arr.length && fallbackImage) arr = [fallbackImage];
+  return arr;
+}
+
 // GET: Obtener todos los posts con información del creador
 export async function GET() {
   try {
     const sql = getDb();
+    await ensurePostsMediaColumns(sql);
     const posts = await sql`
       SELECT
         p.*,
@@ -39,8 +54,15 @@ export async function POST(request) {
   }
 
   try {
-    const { id, tag, title, author, date, read_time, excerpt, content, image, media_type, video_url, notify } = await request.json();
+    const { id, tag, title, author, date, read_time, excerpt, content, image, images, media_type, video_url, notify } = await request.json();
     const sql = getDb();
+    await ensurePostsMediaColumns(sql);
+
+    // Galería de hasta 10 fotos. La portada (`image`) es la primera, para que las
+    // tarjetas y la lógica existente sigan funcionando sin cambios.
+    const imagesArr = normalizeImages(images, image);
+    const imagesJson = JSON.stringify(imagesArr);
+    const coverImage = imagesArr[0] || image || null;
 
     // Get member_id from session
     let createdByMemberId = null;
@@ -65,7 +87,8 @@ export async function POST(request) {
         UPDATE posts
         SET tag = ${tag}, title = ${title}, author = ${author},
             date = ${date}, read_time = ${read_time}, excerpt = ${excerpt},
-            content = ${content}, image = ${image || null},
+            content = ${content}, image = ${coverImage},
+            images = ${imagesJson}::jsonb,
             media_type = ${media_type || 'image'},
             video_url = ${video_url || null},
             updated_at = NOW()
@@ -91,8 +114,8 @@ export async function POST(request) {
       // Crear nuevo
       isNewPost = true;
       const result = await sql`
-        INSERT INTO posts (tag, title, author, date, read_time, excerpt, content, image, media_type, video_url, created_by_member_id)
-        VALUES (${tag}, ${title}, ${author}, ${date}, ${read_time}, ${excerpt}, ${content || ""}, ${image || null}, ${media_type || 'image'}, ${video_url || null}, ${createdByMemberId})
+        INSERT INTO posts (tag, title, author, date, read_time, excerpt, content, image, images, media_type, video_url, created_by_member_id)
+        VALUES (${tag}, ${title}, ${author}, ${date}, ${read_time}, ${excerpt}, ${content || ""}, ${coverImage}, ${imagesJson}::jsonb, ${media_type || 'image'}, ${video_url || null}, ${createdByMemberId})
         RETURNING *
       `;
       newPostId = result[0].id;

@@ -754,7 +754,7 @@ export default function AdminDashboard() {
   const [editFormData, setEditFormData] = useState({});
 
   const [logoFile, setLogoFile] = useState(null);
-  const [postImageFile, setPostImageFile] = useState(null);
+  const [postImageFiles, setPostImageFiles] = useState([]); // fotos nuevas (File) pendientes de subir
   const [memberFilter, setMemberFilter] = useState("todos");
   const [memberSearch, setMemberSearch] = useState("");
   const [videoFilter, setVideoFilter] = useState("");
@@ -1122,30 +1122,29 @@ export default function AdminDashboard() {
   const handleSavePost = async () => {
     setLoading(true);
     try {
-      let imagePath = postModal.post?.image || null;
-
-      // Si hay una imagen nueva, subirla primero
-      if (postImageFile) {
+      // Galería: fotos ya existentes + fotos nuevas (se suben una por una).
+      const existing = Array.isArray(postModal.post?.images) ? postModal.post.images : [];
+      const uploaded = [];
+      for (const file of postImageFiles) {
         const formData = new FormData();
-        formData.append("image", postImageFile);
-
+        formData.append("image", file);
         const uploadRes = await fetch("/api/admin/upload-post-image", {
           method: "POST",
           body: formData,
         });
-
         if (uploadRes.ok) {
           const uploadData = await uploadRes.json();
-          imagePath = uploadData.image;
+          uploaded.push(uploadData.image);
         } else {
-          showMessage("❌ Error al subir imagen");
+          showMessage("❌ Error al subir una de las fotos");
           setLoading(false);
           return;
         }
       }
+      const gallery = [...existing, ...uploaded].slice(0, 10);
 
-      // Guardar post con la ruta de la imagen
-      const postData = { ...postModal.post, image: imagePath };
+      // La portada (`image`) es la primera; el backend también la recalcula.
+      const postData = { ...postModal.post, images: gallery, image: gallery[0] || null };
       const res = await fetch("/api/admin/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1179,7 +1178,7 @@ export default function AdminDashboard() {
         }
 
         setPostModal({ isOpen: false, post: null });
-        setPostImageFile(null);
+        setPostImageFiles([]);
         loadData();
       } else {
         showMessage("❌ Error al guardar post");
@@ -4088,8 +4087,8 @@ export default function AdminDashboard() {
                   </select>
                 </div>
                 <Button onClick={() => {
-                  setPostImageFile(null);
-                  setPostModal({ isOpen: true, post: { tag: "Noticias", title: "", author: "", date: "", read_time: "", excerpt: "", content: "", image: null, notify: true } });
+                  setPostImageFiles([]);
+                  setPostModal({ isOpen: true, post: { tag: "Noticias", title: "", author: "", date: "", read_time: "", excerpt: "", content: "", image: null, images: [], notify: true } });
                 }}>
                   + Agregar Post
                 </Button>
@@ -4120,8 +4119,12 @@ export default function AdminDashboard() {
                         variant="secondary"
                         style={{ padding: "6px 12px", fontSize: 10 }}
                         onClick={() => {
-                          setPostImageFile(null);
-                          setPostModal({ isOpen: true, post });
+                          setPostImageFiles([]);
+                          // Inicializa la galería: usa `images` si existe, si no cae a [image]
+                          const gallery = Array.isArray(post.images) && post.images.length
+                            ? post.images
+                            : (post.image ? [post.image] : []);
+                          setPostModal({ isOpen: true, post: { ...post, images: gallery } });
                         }}
                       >
                         Editar
@@ -5640,54 +5643,74 @@ export default function AdminDashboard() {
           options={["image", "video"]}
         />
 
-        {/* Imagen del post */}
-        {(!postModal.post?.media_type || postModal.post?.media_type === "image") && (
-          <div style={{ marginTop: 16 }}>
-            <label style={{ display: "block", marginBottom: 8, fontSize: 14, fontWeight: 600, color: textLight }}>
-              Imagen del Post (opcional)
-            </label>
-            {postModal.post?.image && !postImageFile && (
-              <div style={{ marginBottom: 12 }}>
-                <img
-                  src={postModal.post.image}
-                  alt="Preview"
-                  style={{
-                    maxWidth: "100%",
-                    height: 150,
-                    objectFit: "cover",
-                    borderRadius: 8,
-                    border: `1px solid ${darkGold}`
-                  }}
-                />
-                <p style={{ fontSize: 12, color: textMuted, marginTop: 4 }}>
-                  Imagen actual (puedes subir una nueva para reemplazarla)
-                </p>
-              </div>
-            )}
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) setPostImageFile(file);
-              }}
-              style={{
-                width: "100%",
-                padding: 10,
-                background: cardBg,
-                border: `1px solid ${darkGold}`,
-                borderRadius: 6,
-                color: textLight,
-                fontSize: 14,
-              }}
-            />
-            {postImageFile && (
-              <p style={{ fontSize: 12, color: gold, marginTop: 8 }}>
-                ✓ Nueva imagen seleccionada: {postImageFile.name}
+        {/* Galería del post (hasta 10 fotos) */}
+        {(!postModal.post?.media_type || postModal.post?.media_type === "image") && (() => {
+          const existing = Array.isArray(postModal.post?.images) ? postModal.post.images : [];
+          const total = existing.length + postImageFiles.length;
+          const removeExisting = (idx) => setPostModal((pm) => ({
+            ...pm,
+            post: { ...pm.post, images: existing.filter((_, i) => i !== idx) },
+          }));
+          const removePending = (idx) => setPostImageFiles((files) => files.filter((_, i) => i !== idx));
+          const thumb = (src, label, onRemove, key) => (
+            <div key={key} style={{ position: "relative", borderRadius: 8, overflow: "hidden", border: `1px solid ${darkGold}`, aspectRatio: "1 / 1", background: bg }}>
+              <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+              {label && (
+                <span style={{ position: "absolute", left: 4, top: 4, background: "rgba(0,0,0,0.65)", color: gold, fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, letterSpacing: "0.04em" }}>{label}</span>
+              )}
+              <button
+                type="button"
+                onClick={onRemove}
+                aria-label="Quitar foto"
+                style={{ position: "absolute", right: 4, top: 4, width: 22, height: 22, borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.7)", color: "#fff", fontSize: 12, cursor: "pointer", lineHeight: 1 }}
+              >
+                ✕
+              </button>
+            </div>
+          );
+          return (
+            <div style={{ marginTop: 16 }}>
+              <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, fontSize: 14, fontWeight: 600, color: textLight }}>
+                <span>Fotos del Post (hasta 10)</span>
+                <span style={{ fontSize: 12, color: total >= 10 ? "#ff8a8a" : textMuted }}>{total}/10</span>
+              </label>
+              {total > 0 && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))", gap: 8, marginBottom: 12 }}>
+                  {existing.map((url, i) => thumb(url, i === 0 ? "Portada" : null, () => removeExisting(i), "ex-" + i))}
+                  {postImageFiles.map((file, i) => thumb(URL.createObjectURL(file), existing.length === 0 && i === 0 ? "Portada" : null, () => removePending(i), "new-" + i))}
+                </div>
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                disabled={total >= 10}
+                onChange={(e) => {
+                  const picked = Array.from(e.target.files || []);
+                  if (!picked.length) return;
+                  const room = 10 - total;
+                  if (room <= 0) { showMessage("❌ Máximo 10 fotos por post"); e.target.value = ""; return; }
+                  setPostImageFiles((files) => [...files, ...picked.slice(0, room)]);
+                  e.target.value = ""; // permite volver a elegir el mismo archivo
+                }}
+                style={{
+                  width: "100%",
+                  padding: 10,
+                  background: cardBg,
+                  border: `1px solid ${darkGold}`,
+                  borderRadius: 6,
+                  color: textLight,
+                  fontSize: 14,
+                  opacity: total >= 10 ? 0.5 : 1,
+                  cursor: total >= 10 ? "not-allowed" : "pointer",
+                }}
+              />
+              <p style={{ fontSize: 11, color: textMuted, marginTop: 6 }}>
+                La primera foto es la portada. Puedes elegir varias a la vez; quita las que no quieras con la ✕.
               </p>
-            )}
-          </div>
-        )}
+            </div>
+          );
+        })()}
 
         {/* Video URL */}
         {postModal.post?.media_type === "video" && (
@@ -5728,7 +5751,7 @@ export default function AdminDashboard() {
           </Button>
           <Button variant="secondary" onClick={() => {
             setPostModal({ isOpen: false, post: null });
-            setPostImageFile(null);
+            setPostImageFiles([]);
           }} style={{ flex: 1 }}>
             Cancelar
           </Button>
