@@ -1,10 +1,12 @@
 name: Event reminders
 
-# El plan Hobby de Vercel solo permite cron diario, así que disparamos los
-# recordatorios desde GitHub Actions (gratis) cada 15 minutos.
+# DESACTIVADO (2026-12-02): el disparador real de los recordatorios es cron-job.org,
+# que pega cada pocos minutos al endpoint en producción. Este workflow era un respaldo,
+# pero quedaba fallando con 401 (el secreto CRON_SECRET de GitHub quedó viejo tras
+# rotarlo en Vercel el 29/11) y solo mandaba correos de fallo. Se quita el cron por
+# horario; queda únicamente el disparo manual por si alguna vez hace falta reactivarlo
+# (habría que actualizar primero el secret CRON_SECRET en GitHub).
 on:
-  schedule:
-    - cron: "*/15 * * * *"
   workflow_dispatch: {}
 
 jobs:
