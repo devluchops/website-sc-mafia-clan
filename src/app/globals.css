@@ -326,7 +326,9 @@ html {
 .cal-side h3 { font-family: 'Oxanium', sans-serif; font-weight: 800; font-size: 18px; text-transform: uppercase; color: var(--text-light); margin-bottom: 4px; }
 .cal-side .cal-subtitle { color: var(--text-muted); font-size: 12.5px; margin-bottom: 14px; }
 .cal-list { display: flex; flex-direction: column; gap: 10px; max-height: 520px; overflow-y: auto; }
-.cal-item { position: relative; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 12px 16px; background: var(--panel); overflow: hidden; }
+/* flex-shrink: 0: con muchos eventos la lista (max-height + scroll) aplastaba cada tarjeta y
+   cortaba el título; así cada una mantiene su alto y la lista hace scroll */
+.cal-item { position: relative; flex-shrink: 0; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 12px 16px; background: var(--panel); overflow: hidden; }
 .cal-item::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 4px; }
 .cal-item .cal-when { font-family: 'Oxanium', sans-serif; font-weight: 700; font-size: 12px; letter-spacing: 0.04em; }
 .cal-item .cal-it-title { font-family: 'Oxanium', sans-serif; font-weight: 700; font-size: 15px; color: var(--text-light); margin-top: 2px; }
