@@ -63,7 +63,10 @@ acepta un flag `notify` en el body y lo dispara con `sendPushToAll` (no bloquea 
 - **Fechas especiales (Navidad 25-dic, Año Nuevo 1-ene):** saludo a todos los suscritos a las 9am,
   una vez (array `SPECIAL` en el cron; usa `birthday_log` con `member_id` sentinela negativo -100/-101).
   Para agregar otra fecha fija, añadir al array `SPECIAL`.
-- **Lo dispara cron-job.org** (gratis) cada 15 min. NO depende del GitHub Action (`.github/workflows/event-reminders.yml`),
-  que en cuentas gratis corre cada 6–9h (poco fiable) y queda redundante.
+- **Lo dispara cron-job.org** (gratis) cada 15 min. El GitHub Action (`.github/workflows/event-reminders.yml`)
+  quedó **desactivado el 2026-12-02**: era redundante (cron-job.org es el disparador real) y fallaba con 401
+  porque su secret `CRON_SECRET` quedó viejo tras rotarlo en Vercel el 29/11, mandando solo correos de fallo.
+  Se le quitó el cron por horario; conserva `workflow_dispatch` para disparo manual (habría que actualizar
+  primero el secret en GitHub si se quisiera reactivar).
 - **`CRON_SECRET`** vive en Vercel (env, sensitive), en el secret de GitHub y en el header de cron-job.org —
   los tres deben coincidir. Al cambiarlo en Vercel hay que **redeploy** para que tome efecto.
