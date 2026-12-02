@@ -7,6 +7,7 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { SocialIcons } from "@/components/SocialIcons";
 import CalendarSection from "@/components/CalendarSection";
+import { buildInviteMessage, whatsappInviteUrl } from "@/lib/invite";
 
 const gold = "#ffc24e";
 const darkGold = "#242a38";
@@ -3036,12 +3037,31 @@ export default function AdminDashboard() {
                               });
                               const data = await res.json();
                               if (res.ok) {
-                                const invite = `Hola ${member.name}, te damos acceso a la web del Clan MAFIA.\n\nEntra, vincula tu cuenta (Google o Discord) y completa tu perfil (cumpleaños, raza y WhatsApp). ¡Bienvenido al clan!\n\nTu link de acceso:\n${data.url}`;
-                                try {
-                                  await navigator.clipboard.writeText(invite);
-                                  showMessage(`✅ Invitación de ${member.name} copiada. Pégala en WhatsApp/Discord.`);
-                                } catch (_e) {
-                                  await openConfirm({ title: `Invitación de ${member.name}`, message: `Copia este mensaje y pégalo en WhatsApp/Discord:\n\n${invite}`, onClose: null, buttons: [{ label: "Cerrar", value: null, variant: "secondary" }] });
+                                const invite = buildInviteMessage(member.name, data.url);
+                                // El admin elige: abrir WhatsApp (a su número si lo tiene) o copiarla.
+                                // Cada opción corre con el toque en su botón, así Safari no bloquea
+                                // ni la ventana nueva ni el portapapeles.
+                                const tienePhone = String(member.phone || "").replace(/\D/g, "").length >= 8;
+                                const choice = await openConfirm({
+                                  title: `Invitación de ${member.name}`,
+                                  message: invite,
+                                  onClose: null,
+                                  buttons: [
+                                    { label: tienePhone ? "💬 Enviar por WhatsApp" : "💬 WhatsApp (elegir contacto)", value: "whatsapp", variant: "primary" },
+                                    { label: "📋 Copiar", value: "copy", variant: "secondary" },
+                                    { label: "Cerrar", value: null, variant: "secondary" },
+                                  ],
+                                });
+                                if (choice === "whatsapp") {
+                                  const waUrl = whatsappInviteUrl(member.phone, invite);
+                                  if (!window.open(waUrl, "_blank")) window.location.href = waUrl;
+                                } else if (choice === "copy") {
+                                  try {
+                                    await navigator.clipboard.writeText(invite);
+                                    showMessage(`✅ Invitación de ${member.name} copiada`);
+                                  } catch (_e) {
+                                    showMessage("❌ No se pudo copiar. Vuelve a abrir la invitación y cópiala a mano.");
+                                  }
                                 }
                               } else {
                                 showMessage("❌ Error: " + (data.error || "no se pudo generar"));
@@ -3051,7 +3071,7 @@ export default function AdminDashboard() {
                             }
                           }}
                         >
-                          🔗 Link acceso
+                          🔗 Invitación
                         </Button>
                         <Button
                           variant="secondary"
